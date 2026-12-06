@@ -1,11 +1,13 @@
 # DotField · 点阵生成器
 
+[简体中文](README.md) | [English](README.en.md)
+
 **纯前端单文件点阵图案生成器 —— 零依赖、零构建、打开即用。**
 
 A single-file, zero-dependency dot pattern generator. Runs entirely in your browser.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Demo](https://img.shields.io/badge/在线演示-GitHub%20Pages-blue)](#)
+[![Online Demo](https://img.shields.io/badge/在线演示-GitHub%20Pages-blue)](https://aa960613666.github.io/dotfield/)
 
 ![界面截图](docs/screenshot.png)
 
@@ -25,7 +27,7 @@ A single-file, zero-dependency dot pattern generator. Runs entirely in your brow
 
 **方式一：在线使用**（推荐）
 
-启用 GitHub Pages 后访问仓库 Pages 地址即可。
+👉 [https://aa960613666.github.io/dotfield/](https://aa960613666.github.io/dotfield/)
 
 **方式二：本地运行**
 
