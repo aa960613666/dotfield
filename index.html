@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>点阵生成器 · Dot Field</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:#f2f1ed;color:#141414;
+    font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{display:flex;height:100%;overflow:hidden}
+
+  /* ---------- 左侧控制面板 ---------- */
+  .panel{width:330px;flex:0 0 330px;background:#fff;border-right:1px solid #e6e5df;display:flex;flex-direction:column}
+  .brand{padding:16px 22px 14px;border-bottom:1px solid #e6e5df;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand h1{margin:0;font-size:14.5px;font-weight:600;letter-spacing:.02em}
+  .brand p{margin:4px 0 0;font-size:10.5px;color:#a0a099;letter-spacing:.14em;text-transform:uppercase}
+  .brand-actions{display:flex;gap:5px;flex:0 0 auto}
+  .mini{
+    appearance:none;border:1px solid #141414;background:#141414;color:#fff;cursor:pointer;
+    display:flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;
+    font-family:inherit;font-size:11.5px;letter-spacing:.02em;transition:.16s;
+  }
+  .mini:hover{opacity:.85}
+  .mini.ghost{background:#fff;color:#141414;border-color:#dedcd4;padding:6px 8px}
+  .mini.ghost:hover{border-color:#141414;opacity:1}
+  .mini:disabled{opacity:.32;cursor:default}
+  .mini svg{display:block}
+  .scroll{flex:1;overflow-y:auto;padding:18px 22px 26px}
+  .scroll::-webkit-scrollbar{width:9px}
+  .scroll::-webkit-scrollbar-thumb{background:#e4e3dc;border-radius:9px;border:3px solid #fff}
+
+  .g{margin-bottom:21px}
+  .g .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;letter-spacing:.14em;color:#a0a099;margin-bottom:9px}
+  .g .lbl b{font-weight:500;color:#c4c3bb;letter-spacing:0}
+
+  .shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .shape{
+    aspect-ratio:1;display:grid;place-items:center;background:#fff;color:#5b5b54;
+    border:1px solid #e6e5df;border-radius:8px;cursor:pointer;padding:0;
+    transition:background .16s,color .16s,border-color .16s,transform .16s;
+  }
+  .shape:hover{border-color:#cfcec6;color:#141414}
+  .shape.on{background:#141414;border-color:#141414;color:#fff}
+  .shape:active{transform:scale(.94)}
+  .shape-img{padding:4px;overflow:hidden}
+  .shape-img img{width:100%;height:100%;object-fit:contain;display:block}
+  .shape-img.on img{filter:invert(1)}
+
+  .import{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    margin-top:7px;padding:10px;border:1px dashed #d8d7cf;border-radius:8px;cursor:pointer;
+    position:relative;transition:.16s;background:#fcfcfa;
+  }
+  .import:hover{border-color:#141414;background:#f7f7f4}
+  .import input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .import span{font-size:12px;color:#5b5b54;letter-spacing:.02em}
+  .import em{font-style:normal;font-size:10px;color:#b5b4ac;letter-spacing:.04em}
+  .import.drag{border-color:#141414;background:#eeeeea}
+  .demo-link{
+    display:block;width:100%;margin-top:6px;padding:2px;border:none;background:none;cursor:pointer;
+    font-family:inherit;font-size:10.5px;color:#aeada6;letter-spacing:.04em;transition:.15s;
+  }
+  .demo-link:hover{color:#141414}
+  .trace-bar{
+    width:100%;margin-top:7px;padding:7px 9px;border:1px solid #141414;border-radius:7px;
+    background:#141414;color:#fff;font-family:inherit;font-size:11px;cursor:pointer;text-align:left;
+  }
+  .trace-bar span{float:right;opacity:.65;text-decoration:underline}
+
+  .lib-btn{
+    display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:7px;
+    padding:9px 8px;border-radius:8px;border:1px solid #141414;background:#141414;color:#fff;
+    cursor:pointer;font-family:inherit;font-size:12px;letter-spacing:.02em;transition:.16s;
+  }
+  .lib-btn:hover{opacity:.86}
+  .lib-btn em{font-style:normal;font-size:10px;opacity:.5;letter-spacing:0}
+
+  /* ---------- 图标库弹层 ---------- */
+  .modal{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+    background:rgba(18,18,16,.34);padding:24px}
+  .modal[hidden]{display:none}
+  .lib-card{
+    width:min(920px,100%);height:min(640px,100%);background:#fff;border-radius:14px;
+    display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 30px 80px -24px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.04);
+  }
+  .lib-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px 13px;border-bottom:1px solid #efeee8}
+  .lib-head h2{margin:0;font-size:14px;font-weight:600;letter-spacing:.02em}
+  .lib-head h2 em{font-style:normal;font-size:10.5px;color:#b0afa7;margin-left:8px;letter-spacing:.06em}
+  .lib-close{border:none;background:none;font-size:19px;line-height:1;color:#a0a099;cursor:pointer;padding:3px 8px;border-radius:7px}
+  .lib-close:hover{background:#f2f1ed;color:#141414}
+
+  .lib-bar{display:flex;gap:8px;padding:11px 20px}
+  .lib-bar select,.lib-bar input{
+    font-family:inherit;font-size:12px;border:1px solid #e6e5df;border-radius:8px;padding:7px 10px;
+    background:#fff;color:#141414;outline:none;transition:border-color .15s;
+  }
+  .lib-bar select{flex:0 0 auto;max-width:190px}
+  .lib-bar input{flex:1;min-width:0}
+  .lib-bar select:focus,.lib-bar input:focus{border-color:#141414}
+
+  .lib-cats{display:flex;flex-wrap:wrap;gap:5px;padding:0 20px 12px;max-height:92px;overflow-y:auto}
+  .lib-cats .chip{padding:4px 9px;font-size:11.5px}
+
+  .lib-grid{
+    flex:1 1 0;min-height:0;overflow-y:auto;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));
+    gap:3px;padding:8px 16px 16px;align-content:start;border-top:1px solid #f4f3ee;
+  }
+  #libSentinel{grid-column:1/-1;height:2px}
+  .lib-more{
+    grid-column:1/-1;appearance:none;border:1px solid #e6e5df;background:#fff;color:#5b5b54;
+    cursor:pointer;padding:12px;font-size:13px;border-radius:8px;font-family:inherit;transition:.16s;
+    position:sticky;bottom:6px;box-shadow:0 2px 10px rgba(0,0,0,.10);font-weight:500;
+  }
+  .lib-more:hover{border-color:#c9c8c0;background:#faf9f5}
+  .lib-grid::-webkit-scrollbar{width:9px}
+  .lib-grid::-webkit-scrollbar-thumb{background:#e4e3dc;border-radius:9px;border:3px solid #fff}
+  .ic{
+    aspect-ratio:1;display:grid;place-items:center;border:1px solid transparent;border-radius:8px;
+    background:none;cursor:pointer;color:#141414;padding:0;transition:.14s;
+  }
+  .ic:hover{background:#f5f4ef;border-color:#e6e5df}
+  .ic svg{width:26px;height:26px;pointer-events:none}
+  .lib-msg{grid-column:1/-1;padding:36px 10px;text-align:center;font-size:12px;color:#a8a79f;line-height:1.9}
+
+  .lib-foot{display:flex;justify-content:space-between;gap:14px;padding:9px 20px;border-top:1px solid #efeee8;
+    font-size:10.5px;color:#aeada5;letter-spacing:.02em}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  #presets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .pcard{
+    appearance:none;border:1px solid #e6e5df;background:#fff;cursor:pointer;border-radius:10px;
+    overflow:hidden;padding:0;font-family:inherit;text-align:left;transition:.15s;
+  }
+  .pcard:hover{border-color:#b9b8b0;box-shadow:0 3px 10px rgba(0,0,0,.08);transform:translateY(-1px)}
+  .pcard.on{border-color:#3d3d38;box-shadow:0 0 0 2px rgba(61,61,56,.25)}
+  .pcard .thumb{width:100%;aspect-ratio:1;display:block;background:#000}
+  .pcard .pname{font-size:10px;color:#3c3b35;padding:3px 4px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .pcard.on .pname{font-weight:600}
+  .g .lbl{cursor:pointer;user-select:none}
+  .g .lbl::after{content:'▾';color:#8a897f;font-size:9px;transition:.15s}
+  .g.closed .lbl::after{content:'▸'}
+  .g.closed .g-body{display:none!important}
+  .g-body{display:block}
+  .chip{
+    appearance:none;border:1px solid #e6e5df;background:#fff;color:#5b5b54;cursor:pointer;
+    padding:5px 11px;font-size:12px;border-radius:999px;font-family:inherit;
+    transition:.16s;
+  }
+  .chip:hover{border-color:#cfcec6;color:#141414}
+  .chip.on{background:#141414;border-color:#141414;color:#fff}
+
+  .ctl{margin-bottom:14px}
+  .ctl .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+  .ctl .row span{font-size:12.5px;color:#4a4a44}
+  .val{font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a0a099;font-variant-numeric:tabular-nums}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer;margin:0;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:2px;background:#e0dfd8;border-radius:2px}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#141414;
+    margin-top:-4.5px;border:2px solid #fff;box-shadow:0 0 0 1px #d8d7d0;
+  }
+  input[type=range]::-moz-range-track{height:2px;background:#e0dfd8;border-radius:2px}
+  input[type=range]::-moz-range-thumb{width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#141414}
+
+  .colors{display:flex;gap:8px;align-items:center}
+  .swatch{position:relative;width:34px;height:26px;border-radius:7px;overflow:hidden;border:1px solid #e6e5df;cursor:pointer}
+  .swatch input{position:absolute;inset:-6px;width:200%;height:200%;border:none;padding:0;cursor:pointer;background:none}
+  .swatch-note{font-size:11.5px;color:#a0a099;margin-left:2px}
+
+  .tog{display:flex;align-items:center;justify-content:space-between;padding:3px 0;cursor:pointer;user-select:none}
+  .tog span{font-size:12.5px;color:#4a4a44}
+  .tog input{display:none}
+  .tog i{
+    width:32px;height:18px;border-radius:9px;background:#e2e1da;position:relative;transition:.2s;flex:0 0 auto;
+  }
+  .tog i::after{
+    content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 2px rgba(0,0,0,.2);transition:.2s;
+  }
+  .tog input:checked + i{background:#141414}
+  .tog input:checked + i::after{left:16px}
+
+  .footer{padding:12px 22px 16px;border-top:1px solid #e6e5df;display:flex;gap:7px;background:#fff}
+  .btn{
+    flex:1;appearance:none;border:1px solid #141414;background:#141414;color:#fff;cursor:pointer;
+    padding:10px 6px;border-radius:8px;font-size:12.5px;font-family:inherit;letter-spacing:.02em;transition:.16s;
+  }
+  .btn:hover{opacity:.85}
+  .btn.ghost{background:#fff;color:#141414;border-color:#dedcd4}
+  .btn.ghost:hover{border-color:#141414;opacity:1}
+
+  /* ---------- 右侧画布 ---------- */
+  .stage{
+    flex:1;position:relative;display:grid;place-items:center;padding:36px;
+    background:
+      radial-gradient(120% 120% at 50% 0%,#fbfaf7 0%,#f2f1ed 55%,#ebeae4 100%);
+  }
+  .frame{
+    width:min(74vh,100%);aspect-ratio:1;background:#fff;
+    box-shadow:0 1px 1px rgba(0,0,0,.04),0 18px 50px -18px rgba(0,0,0,.28);
+    border-radius:3px;overflow:hidden;position:relative;
+  }
+  .frame.trans canvas{background-image:
+      linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);
+    background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;
+  }
+  canvas{display:block;width:100%;height:100%}
+  .meta{
+    position:absolute;left:36px;bottom:22px;display:flex;gap:10px;align-items:center;
+    font:10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a8a79f;letter-spacing:.08em;
+  }
+  .meta em{font-style:normal;color:#cfcec6}
+
+  .toast{
+    position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);opacity:0;pointer-events:none;
+    background:#141414;color:#fff;font-size:12px;padding:8px 16px;border-radius:999px;
+    transition:.25s;z-index:50;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:820px){
+    .app{flex-direction:column}
+    .panel{width:100%;flex:0 0 auto;max-height:56vh;border-right:none;border-bottom:1px solid #e6e5df}
+    .stage{padding:20px}
+    .frame{width:min(60vh,100%)}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="brand">
+      <div>
+        <h1>点阵生成器</h1>
+        <p>Dot Field Generator</p>
+      </div>
+      <div class="brand-actions">
+        <button class="mini" id="btnRandom" title="随机生成一套 (R)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/>
+            <circle cx="8.4" cy="8.4" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="15.6" cy="15.6" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          随机
+        </button>
+        <button class="mini ghost" id="btnUndo" title="回到上一个 (Z)" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H8"/>
+            <path d="M8 5 4 9l4 4"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="g">
+        <div class="lbl">模板 <b>Templates</b></div>
+        <div class="chips" id="presets"></div>
+      </div>
+
+      <div class="g">
+        <div class="lbl">形状 <b>Shape</b></div>
+        <div class="shapes" id="shapes"></div>
+        <button class="lib-btn" id="libBtn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21" stroke-linecap="round"/>
+          </svg>
+          从图标库选择 <em>20 万+ 开源图标</em>
+        </button>
+        <label class="import" id="importZone" title="也可以直接把图片拖进右边画布，或按 Ctrl+V 粘贴">
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif">
+          <span>＋ 导入图标 / 文字</span>
+          <em>PNG · SVG · JPG ｜ 拖进画布或 Ctrl+V</em>
+        </label>
+        <button class="demo-link" id="demoBtn">▶ 用示例文字试一下</button>
+        <button class="demo-link" id="traceBtn">▣ 描摹参考图（逐点提取）</button>
+        <input type="file" id="traceInput" accept="image/png,image/jpeg,image/webp" hidden>
+        <button class="trace-bar" id="traceBar" hidden>描摹模式 · 参数暂不生效　<span>退出</span></button>
+      </div>
+
+      <div class="g">
+        <div class="lbl">排列方式 <b>Layout</b></div>
+        <div class="chips" id="layouts"></div>
+      </div>
+
+      <div class="g">
+        <div class="lbl">大小与密度 <b>Basics</b></div>
+
+        <div class="ctl">
+          <div class="row"><span>点的间距</span><span class="val" data-for="spacing"></span></div>
+          <input type="range" data-key="spacing" min="4" max="90" step="1">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>点的大小</span><span class="val" data-for="dotSize"></span></div>
+          <input type="range" data-key="dotSize" min="2" max="60" step="0.5">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>最小的点（保底）</span><span class="val" data-for="minDot"></span></div>
+          <input type="range" data-key="minDot" min="0" max="40" step="0.5">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>大小过渡柔和度</span><span class="val" data-for="sizeCurve"></span></div>
+          <input type="range" data-key="sizeCurve" min="0.4" max="1.8" step="0.02">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>中心留空</span><span class="val" data-for="inner"></span></div>
+          <input type="range" data-key="inner" min="0" max="0.85" step="0.01">
+        </div>
+        <div class="ctl" id="falloffCtl">
+          <div class="row"><span>越往外越稀疏</span><span class="val" data-for="falloff"></span></div>
+          <input type="range" data-key="falloff" min="0" max="10" step="0.1">
+        </div>
+        <div class="ctl" id="ringCtl">
+          <div class="row"><span>大小起伏周期</span><span class="val" data-for="ringCycle"></span></div>
+          <input type="range" data-key="ringCycle" min="2" max="14" step="1">
+        </div>
+        <div class="ctl" id="twistCtl">
+          <div class="row"><span>相邻环错开角度</span><span class="val" data-for="ringTwist"></span></div>
+          <input type="range" data-key="ringTwist" min="0" max="30" step="0.5">
+        </div>
+        <div class="ctl" id="halvesCtl">
+          <div class="row"><span>每环切成几段</span><span class="val" data-for="ringHalves"></span></div>
+          <input type="range" data-key="ringHalves" min="1" max="6" step="1">
+        </div>
+        <div class="ctl" id="gapCtl">
+          <div class="row"><span>点与点的间隙</span><span class="val" data-for="dotGap"></span></div>
+          <input type="range" data-key="dotGap" min="1" max="2.2" step="0.05">
+        </div>
+        <div class="ctl" id="spinCtl">
+          <div class="row"><span>弧线起点位置</span><span class="val" data-for="arcSpin"></span></div>
+          <input type="range" data-key="arcSpin" min="0" max="720" step="5">
+        </div>
+        <div class="ctl" id="curveCtl">
+          <div class="row"><span>弧线弯曲程度</span><span class="val" data-for="arcCurve"></span></div>
+          <input type="range" data-key="arcCurve" min="0.5" max="2" step="0.05">
+        </div>
+        <div class="ctl" id="sharpCtl">
+          <div class="row"><span>大点区域占比</span><span class="val" data-for="rampSharp"></span></div>
+          <input type="range" data-key="rampSharp" min="0.3" max="2" step="0.05">
+        </div>
+        <div class="ctl" id="sawCycCtl">
+          <div class="row"><span>明暗交替次数</span><span class="val" data-for="sawCycles"></span></div>
+          <input type="range" data-key="sawCycles" min="1" max="6" step="1">
+        </div>
+        <div class="ctl" id="sawBaseCtl">
+          <div class="row"><span>明暗分界起点</span><span class="val" data-for="sawBase"></span></div>
+          <input type="range" data-key="sawBase" min="0" max="360" step="1">
+        </div>
+        <div class="ctl" id="sawTwistCtl">
+          <div class="row"><span>分界线旋转</span><span class="val" data-for="sawTwist"></span></div>
+          <input type="range" data-key="sawTwist" min="-180" max="180" step="1">
+        </div>
+        <div class="ctl" id="sawMinCtl">
+          <div class="row"><span>明暗反差</span><span class="val" data-for="sawMin"></span></div>
+          <input type="range" data-key="sawMin" min="0.02" max="0.6" step="0.01">
+        </div>
+        <div class="ctl" id="arcGapCtl">
+          <div class="row"><span>环上点的密度</span><span class="val" data-for="arcGap"></span></div>
+          <input type="range" data-key="arcGap" min="0.9" max="1.8" step="0.01">
+        </div>
+        <div class="ctl" id="sizePowCtl">
+          <div class="row"><span>外圈变大速度</span><span class="val" data-for="sizePow"></span></div>
+          <input type="range" data-key="sizePow" min="0.3" max="1.5" step="0.01">
+        </div>
+        <div class="ctl" id="ringRatioCtl">
+          <div class="row"><span>相邻环的间距</span><span class="val" data-for="ringRatio"></span></div>
+          <input type="range" data-key="ringRatio" min="1.01" max="1.4" step="0.001">
+        </div>
+        <div class="ctl" id="arcSlotsCtl">
+          <div class="row"><span>每圈最多点数</span><span class="val" data-for="arcSlots"></span></div>
+          <input type="range" data-key="arcSlots" min="3" max="72" step="1">
+        </div>
+        <div class="ctl" id="arcMinCtl">
+          <div class="row"><span>点的最小间隔</span><span class="val" data-for="arcMin"></span></div>
+          <input type="range" data-key="arcMin" min="0.005" max="0.15" step="0.0005">
+        </div>
+        <div class="ctl" id="outerCtl">
+          <div class="row"><span>图案整体大小</span><span class="val" data-for="outer"></span></div>
+          <input type="range" data-key="outer" min="0.2" max="1.05" step="0.01">
+        </div>
+        <div class="ctl" id="galBaseCtl">
+          <div class="row"><span>亮带起点角度</span><span class="val" data-for="galBase"></span></div>
+          <input type="range" data-key="galBase" min="-180" max="180" step="1">
+        </div>
+        <div class="ctl" id="galTwistCtl">
+          <div class="row"><span>亮带旋转</span><span class="val" data-for="galTwist"></span></div>
+          <input type="range" data-key="galTwist" min="-200" max="200" step="1">
+        </div>
+        <div class="ctl" id="galMinCtl">
+          <div class="row"><span>明暗反差</span><span class="val" data-for="galMin"></span></div>
+          <input type="range" data-key="galMin" min="0.02" max="0.8" step="0.01">
+        </div>
+        <div class="tog" id="galLogCtl"><span>分界线呈螺旋弯曲</span><label style="display:flex"><input type="checkbox" data-key="galLog"><i></i></label></div>
+        <div class="ctl" id="galCoreCtl">
+          <div class="row"><span>中心对比柔化</span><span class="val" data-for="galCore"></span></div>
+          <input type="range" data-key="galCore" min="0.05" max="3" step="0.05">
+        </div>
+        <div class="ctl" id="galFloorCtl">
+          <div class="row"><span>中心点保底大小</span><span class="val" data-for="galFloor"></span></div>
+          <input type="range" data-key="galFloor" min="0" max="0.006" step="0.0001">
+        </div>
+        <div class="ctl" id="galPowCtl">
+          <div class="row"><span>内圈加密</span><span class="val" data-for="galPow"></span></div>
+          <input type="range" data-key="galPow" min="1" max="2" step="0.05">
+        </div>
+        <div class="ctl" id="galPowCtl">
+          <div class="row"><span>反差强度</span><span class="val" data-for="galPow"></span></div>
+          <input type="range" data-key="galPow" min="0.5" max="2" step="0.05">
+        </div>
+        <div class="ctl" id="galRampCtl">
+          <div class="row"><span>亮带宽度</span><span class="val" data-for="galRamp"></span></div>
+          <input type="range" data-key="galRamp" min="0.3" max="3" step="0.05">
+        </div>
+        <div class="ctl" id="galStagCtl">
+          <div class="row"><span>环与环错位</span><span class="val" data-for="galStag"></span></div>
+          <input type="range" data-key="galStag" min="0" max="1" step="0.05">
+        </div>
+      </div>
+
+      <div class="g">
+        <div class="lbl">大小规律 <b>Size Rules</b></div>
+        <div class="chips" id="sizeModes"></div>
+        <div class="ctl" id="gradCtl" style="margin-top:12px">
+          <div class="row"><span>渐变方向</span><span class="val" data-for="gradAngle"></span></div>
+          <input type="range" data-key="gradAngle" min="0" max="360" step="1">
+        </div>
+        <div class="tog" id="foldCtl"><span>两端对称</span><label style="display:flex"><input type="checkbox" data-key="gradFold"><i></i></label></div>
+        <div class="ctl" id="angCtl" style="margin-top:10px">
+          <div class="row"><span>每圈相位旋转</span><span class="val" data-for="angPhase"></span></div>
+          <input type="range" data-key="angPhase" min="-3" max="3" step="0.05">
+        </div>
+        <div class="ctl" id="armsCtl" style="margin-top:10px">
+          <div class="row"><span>螺旋臂数</span><span class="val" data-for="swirlArms"></span></div>
+          <input type="range" data-key="swirlArms" min="1" max="32" step="1">
+        </div>
+        <div class="ctl" id="expCtl" style="margin-top:10px">
+          <div class="row"><span>中心收束</span><span class="val" data-for="spiralExp"></span></div>
+          <input type="range" data-key="spiralExp" min="0.3" max="2" step="0.05">
+        </div>
+        <div class="ctl" style="margin-top:12px">
+          <div class="row"><span>变化强度</span><span class="val" data-for="strength"></span></div>
+          <input type="range" data-key="strength" min="0" max="1" step="0.02">
+        </div>
+      </div>
+
+      <div class="g">
+        <div class="lbl">波浪与涡旋 <b>Waves</b></div>
+        <div class="ctl">
+          <div class="row"><span>波浪瓣数</span><span class="val" data-for="modK"></span></div>
+          <input type="range" data-key="modK" min="0" max="8" step="1">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>摆动幅度</span><span class="val" data-for="modDepth"></span></div>
+          <input type="range" data-key="modDepth" min="0" max="1" step="0.02">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>波瓣旋转</span><span class="val" data-for="modTwist"></span></div>
+          <input type="range" data-key="modTwist" min="-2" max="2" step="0.05">
+        </div>
+        <div class="tog"><span>叠加一圈细环</span><label style="display:flex"><input type="checkbox" data-key="sub"><i></i></label></div>
+        <div class="ctl" id="subCtl" style="margin-top:8px">
+          <div class="row"><span>细环大小</span><span class="val" data-for="subRatio"></span></div>
+          <input type="range" data-key="subRatio" min="0.15" max="1" step="0.05">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>大小 → 透明</span><span class="val" data-for="fade"></span></div>
+          <input type="range" data-key="fade" min="0" max="0.9" step="0.02">
+        </div>
+        <div class="ctl" id="pulseNCtl" style="margin-top:12px">
+          <div class="row"><span>同心波纹层数</span><span class="val" data-for="pulseN"></span></div>
+          <input type="range" data-key="pulseN" min="0" max="12" step="1">
+        </div>
+        <div class="ctl" id="pulseCtl">
+          <div class="row"><span id="pulseLabel">波纹强度</span><span class="val" data-for="pulseDepth"></span></div>
+          <input type="range" data-key="pulseDepth" min="0" max="1" step="0.02">
+        </div>
+        <div class="tog" id="pulseLightCtl"><span>波纹透明变化</span><label style="display:flex"><input type="checkbox" data-key="pulseLight"><i></i></label></div>
+      </div>
+
+      <div class="g">
+        <div class="lbl">细节调整 <b>Details</b></div>
+        <div class="ctl">
+          <div class="row"><span>位置抖动</span><span class="val" data-for="jitter"></span></div>
+          <input type="range" data-key="jitter" min="0" max="1" step="0.02">
+        </div>
+        <div class="ctl">
+          <div class="row"><span>整体旋转</span><span class="val" data-for="rot"></span></div>
+          <input type="range" data-key="rot" min="0" max="360" step="1">
+        </div>
+        <div class="tog"><span>相邻两环错开</span><label style="display:flex"><input type="checkbox" data-key="stagger"><i></i></label></div>
+        <div class="tog"><span>贴轮廓收缩</span><label style="display:flex"><input type="checkbox" data-key="clipEdge"><i></i></label></div>
+      </div>
+
+      <div class="g">
+        <div class="lbl">颜色 <b>Colors</b></div>
+        <div class="chips" id="dotShapes" style="margin-bottom:11px"></div>
+        <div class="colors">
+          <div class="swatch" title="点的颜色"><input type="color" data-key="color"></div>
+          <div class="swatch" title="背景颜色"><input type="color" data-key="bg"></div>
+          <span class="swatch-note">点 / 背景</span>
+        </div>
+        <div class="tog" style="margin-top:10px"><span>透明背景</span><label style="display:flex"><input type="checkbox" data-key="transparent"><i></i></label></div>
+        <div class="tog"><span>导出为单一路径</span><label style="display:flex"><input type="checkbox" data-key="svgMerge"><i></i></label></div>
+      </div>
+
+      <div class="g" style="margin-bottom:4px">
+        <div class="lbl">画布 <b>Canvas</b></div>
+        <div class="ctl">
+          <div class="row"><span>边长</span><span class="val" data-for="size"></span></div>
+          <input type="range" data-key="size" min="600" max="2400" step="100">
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <button class="btn ghost" id="btnSaveWork" title="把当前点阵存入作品库">保存</button>
+      <button class="btn ghost" id="btnLoadWork" title="打开作品库，点击作品即可载入">载入</button>
+      <button class="btn" id="btnPng">导出 PNG</button>
+      <button class="btn ghost" id="btnSvg">SVG</button>
+      <button class="btn ghost" id="btnCopy" style="flex:0 0 56px">复制</button>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="frame" id="frame"><canvas id="cv"></canvas></div>
+    <div class="meta"><span id="metaSize"></span><em>·</em><span id="metaCount"></span></div>
+  </main>
+</div>
+<div class="modal" id="libModal" hidden>
+  <div class="lib-card">
+    <div class="lib-head">
+      <h2>图标库 <em>ICONIFY · OPEN SOURCE</em></h2>
+      <button class="lib-close" id="libClose" title="关闭 (Esc)">×</button>
+    </div>
+    <div class="lib-bar">
+      <select id="libPrefix"></select>
+      <input id="libSearch" type="search" placeholder="搜索英文关键词，如 cat / heart / rocket" spellcheck="false">
+    </div>
+    <div class="lib-cats" id="libCats"></div>
+    <div class="lib-grid" id="libGrid"></div>
+    <div class="lib-foot">
+      <span id="libStat">—</span>
+      <span id="libLicense">点击图标即生成点阵</span>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="worksModal" hidden>
+  <div class="lib-card">
+    <div class="lib-head">
+      <h2>我的作品 <em>SAVED</em></h2>
+      <button class="lib-close" id="worksClose" title="关闭 (Esc)">×</button>
+    </div>
+    <div class="lib-cats" style="border-bottom:none;padding:12px 20px 0;color:#8a897f;font-size:12px">
+      点击作品即可载入（参数一并恢复）；悬停可删除
+    </div>
+    <div class="lib-grid" id="worksGrid"></div>
+  </div>
+</div>
+<script>
+"use strict";
+const TAU = Math.PI * 2;
+/* 1 个单位 = 画布边长 × 0.46（保证 8% 留白） —— 所有几何在归一化空间计算，导出自动缩放 */
+const UNIT = 460;
+
+/* ---------------- 形状（有向距离场，负值在内部） ---------------- */
+function sdPolygon(pts, x, y){
+  let d = (x-pts[0][0])**2 + (y-pts[0][1])**2;
+  let s = 1;
+  for(let i=0, j=pts.length-1; i<pts.length; j=i, i++){
+    const ex = pts[j][0]-pts[i][0], ey = pts[j][1]-pts[i][1];
+    const wx = x-pts[i][0], wy = y-pts[i][1];
+    const t = Math.max(0, Math.min(1, (wx*ex + wy*ey) / (ex*ex + ey*ey)));
+    const bx = wx - ex*t, by = wy - ey*t;
+    d = Math.min(d, bx*bx + by*by);
+    const c1 = y >= pts[i][1], c2 = y < pts[j][1], c3 = ex*wy > ey*wx;
+    if((c1&&c2&&c3) || (!c1&&!c2&&!c3)) s = -s;
+  }
+  return s * Math.sqrt(d);
+}
+function normPoly(pts){
+  let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+  for(const p of pts){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1]);}
+  const cx=(minx+maxx)/2, cy=(miny+maxy)/2, k=2/Math.max(maxx-minx, maxy-miny);
+  return pts.map(p=>[(p[0]-cx)*k, (p[1]-cy)*k]);
+}
+const TRI = [[0,-1],[0.88,0.55],[-0.88,0.55]];
+const HEX = Array.from({length:6},(_,i)=>{
+  const a = -Math.PI/2 + i*Math.PI/3;
+  return [Math.cos(a), Math.sin(a)];
+});
+const STAR = Array.from({length:10},(_,i)=>{
+  const a = -Math.PI/2 + i*Math.PI/5, r = i%2 ? 0.42 : 1;
+  return [Math.cos(a)*r, Math.sin(a)*r];
+});
+
+const STAR6 = Array.from({length:12},(_,i)=>{
+  const a = i*Math.PI/6 - Math.PI/2, r = (i%2===0)?1:0.46;
+  return [r*Math.cos(a), r*Math.sin(a)];
+});
+const SHIELD = [[-0.72,-0.85],[0.72,-0.85],[0.72,0.10],[0,0.95],[-0.72,0.10]];
+const HEART = (()=>{
+  const p=[];
+  for(let i=0;i<72;i++){
+    const t = i/72*TAU;
+    const x = 16*Math.pow(Math.sin(t),3);
+    const y = -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t));
+    p.push([x,y]);
+  }
+  return normPoly(p);
+})();
+
+function sdLens(x,y){
+  // 两圆求交：宽 1.6、高 1.96 的橄榄形/眼形
+  const xs = x/0.8, ys = y/0.98;
+  const d = Math.max(Math.hypot(xs-0.2, ys)-1, Math.hypot(xs+0.2, ys)-1);
+  return d*0.8;
+}
+function blobRadius(a){
+  const s = state.blobSeed;
+  return 0.86 + 0.10*Math.sin(3*a + s) + 0.07*Math.sin(5*a + 2.1*s) + 0.05*Math.sin(7*a + 0.4*s);
+}
+function sdBlob(x,y){
+  const r = Math.hypot(x,y), a = Math.atan2(y,x);
+  return (r - blobRadius(a)) * 0.9;
+}
+
+/* ---------------- 通用小工具 ---------------- */
+function sdBox2(x, y, hx, hy){
+  const qx = Math.abs(x)-hx, qy = Math.abs(y)-hy;
+  return Math.hypot(Math.max(qx,0), Math.max(qy,0)) + Math.min(Math.max(qx,qy),0);
+}
+function smin(a, b, k){
+  const h = Math.max(0, Math.min(1, 0.5 + 0.5*(b-a)/k));
+  return b*(1-h) + a*h - k*h*(1-h);
+}
+const radSdf3 = (()=>{ const f = radialSdf(a=>0.70+0.24*Math.cos(3*a)); return (x,y)=>f(x,y); })();
+
+function radialSdf(R){
+  return (x,y)=>{
+    const r = Math.hypot(x,y), a = Math.atan2(y,x);
+    return (r - R(a)) * 0.9;
+  };
+}
+
+const ARROW = normPoly([[-0.95,-0.22],[0.12,-0.22],[0.12,-0.60],[0.95,0],[0.12,0.60],[0.12,0.22],[-0.95,0.22]]);
+const BOLT  = normPoly([[0.18,-1],[-0.52,0.14],[-0.02,0.14],[-0.22,1],[0.52,-0.16],[0.02,-0.16]]);
+const DIAMOND = normPoly([[0,-1],[1,0],[0,1],[-1,0]]);
+const SPARKLE = normPoly([[0,-1],[0.22,-0.22],[1,0],[0.22,0.22],[0,1],[-0.22,0.22],[-1,0],[-0.22,-0.22]]);
+const DROP_TIP = normPoly([[0,-0.98],[0.56,0.12],[-0.56,0.12]]);
+
+const SHAPES = {
+  circle:  {label:'圆形',   sdf:(x,y)=>Math.hypot(x,y)-1},
+  ellipse: {label:'椭圆',   sdf:(x,y)=>(Math.hypot(x, y/0.7)-1)*0.7},
+  square:  {label:'方形',   sdf:(x,y)=>Math.max(Math.abs(x),Math.abs(y))-1},
+  squircle:{label:'圆角方', sdf:(x,y)=>sdBox2(x,y,0.62,0.62)-0.38},
+  capsule: {label:'胶囊',   sdf:(x,y)=>sdBox2(x,y,0.40,0)-0.45},
+  ring:    {label:'圆环',   sdf:(x,y)=>Math.abs(Math.hypot(x,y)-0.70)-0.27},
+  triangle:{label:'三角',   sdf:(x,y)=>sdPolygon(TRI,x,y)},
+  hexagon: {label:'六边形', sdf:(x,y)=>sdPolygon(HEX,x,y)},
+  diamond: {label:'菱形',   sdf:(x,y)=>sdPolygon(DIAMOND,x,y)},
+  star:    {label:'五角星', sdf:(x,y)=>sdPolygon(STAR,x,y)},
+  sparkle: {label:'四角星', sdf:(x,y)=>sdPolygon(SPARKLE,x,y)},
+  heart:   {label:'心形',   sdf:(x,y)=>sdPolygon(HEART,x,y)},
+  lens:    {label:'杏仁',   sdf:sdLens},
+  cloud:   {label:'云朵',   sdf:(x,y)=>{
+      let d = smin(Math.hypot(x+0.44,y-0.10)-0.34, Math.hypot(x+0.04,y+0.16)-0.46, 0.14);
+      d = smin(d, Math.hypot(x-0.40,y-0.04)-0.36, 0.14);
+      return smin(d, sdBox2(x,y+0.26, 0.58, 0.26), 0.10);
+    }},
+  drop:    {label:'水滴',   sdf:(x,y)=>smin(Math.hypot(x,y-0.32)-0.56, sdPolygon(DROP_TIP,x,y), 0.12)},
+  flower:  {label:'花瓣',   sdf:radialSdf(a=>0.68+0.26*Math.cos(5*a))},
+  blob:    {label:'异形',   sdf:sdBlob},
+  egg:     {label:'蛋形',   sdf:(x,y)=>{const w=1+0.13*y; return Math.hypot(x/w, y)-1;}},
+  leaf:    {label:'叶子',   sdf:(x,y)=>{const c=Math.SQRT1_2, u=(x+y)*c, v=(y-x)*c; return Math.min(Math.hypot(u,v+0.52)-0.72, Math.hypot(u,v-0.52)-0.72);}},
+  paw:     {label:'爪印',   sdf:(x,y)=>{
+      const toes=[[-0.52,-0.55,0.24],[-0.18,-0.72,0.27],[0.18,-0.72,0.27],[0.52,-0.55,0.24]];
+      let d = Math.hypot(x,y+0.28)-0.52;               // 掌
+      d = Math.min(d, Math.hypot(x-0.12,y+0.02)-0.10);
+      for(const [tx,ty,tr] of toes) d = Math.min(d, Math.hypot(x-tx,y-ty)-tr);
+      return d*0.9;
+    }},
+  burst8:  {label:'八角星芒', sdf:(x,y)=>{
+      const r=Math.hypot(x,y), a=Math.atan2(y,x);
+      const m=Math.abs(Math.cos(4*a));
+      return (r - (0.42+0.58*m*m))*0.9;
+    }},
+  moon:    {label:'月牙',   sdf:(x,y)=>Math.max(Math.hypot(x,y)-0.95, -(Math.hypot(x+0.30,y)-0.80))},
+  gear:    {label:'齿轮',   sdf:radialSdf(a=>0.76+0.16*Math.tanh(3.5*Math.sin(7*a)))},
+  flower6: {label:'六瓣花', sdf:radialSdf(a=>0.70+0.22*Math.cos(6*a))},
+  flower3: {label:'三瓣花', sdf:radSdf3},
+  star6:   {label:'六角星', sdf:(x,y)=>sdPolygon(STAR6,x,y)},
+  shield:  {label:'盾牌',   sdf:(x,y)=>sdPolygon(SHIELD,x,y)},
+  rcross:  {label:'圆角十字', sdf:(x,y)=>smin(sdBox2(x,y,0.78,0.24), sdBox2(x,y,0.24,0.78), 0.12)},
+};
+
+/* ---------------- 导入图标 → 距离场 ---------------- */
+let custom = null;      // {S, inside, dist, cx, cy, span, thumb}
+let customName = '';
+
+/* 倒角距离变换：两趟扫描近似欧氏距离（1 / √2 权重） */
+function chamfer(inside, S, seedsAreInside){
+  const INF = 1e9;
+  const d = new Float32Array(S*S);
+  for(let i = 0; i < S*S; i++) d[i] = (!!inside[i] === seedsAreInside) ? 0 : INF;
+  for(let y = 0; y < S; y++) for(let x = 0; x < S; x++){
+    const i = y*S + x; if(d[i] === 0) continue;
+    let v = d[i];
+    if(x > 0)            v = Math.min(v, d[i-1] + 1);
+    if(y > 0)            v = Math.min(v, d[i-S] + 1);
+    if(x > 0 && y > 0)   v = Math.min(v, d[i-S-1] + 1.4142);
+    if(x < S-1 && y > 0) v = Math.min(v, d[i-S+1] + 1.4142);
+    d[i] = v;
+  }
+  for(let y = S-1; y >= 0; y--) for(let x = S-1; x >= 0; x--){
+    const i = y*S + x; if(d[i] === 0) continue;
+    let v = d[i];
+    if(x < S-1)             v = Math.min(v, d[i+1] + 1);
+    if(y < S-1)             v = Math.min(v, d[i+S] + 1);
+    if(x < S-1 && y < S-1)  v = Math.min(v, d[i+S+1] + 1.4142);
+    if(x > 0 && y < S-1)    v = Math.min(v, d[i+S-1] + 1.4142);
+    d[i] = v;
+  }
+  return d;
+}
+
+function bilerp(A, S, x, y){
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  if(x0 < 0 || y0 < 0 || x0 >= S-1 || y0 >= S-1) return 1e9;
+  const fx = x-x0, fy = y-y0, i = y0*S + x0;
+  return A[i]*(1-fx)*(1-fy) + A[i+1]*fx*(1-fy) + A[i+S]*(1-fx)*fy + A[i+S+1]*fx*fy;
+}
+
+function buildCustom(img){
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d', {willReadFrequently:true});
+  const iw = img.naturalWidth || img.width || 300;
+  const ih = img.naturalHeight || img.height || 300;
+  const k = Math.min(S/iw, S/ih) * 0.94;
+  const dw = iw*k, dh = ih*k;
+  g.drawImage(img, (S-dw)/2, (S-dh)/2, dw, dh);
+  const data = g.getImageData(0, 0, S, S).data;
+
+  // 有透明通道就按 alpha 取形，否则退化到“深色即图形”（适配白底 JPG）
+  let hasAlpha = false;
+  for(let i = 3; i < data.length; i += 4){ if(data[i] < 240){ hasAlpha = true; break; } }
+
+  const inside = new Uint8Array(S*S);
+  let cnt = 0;
+  for(let i = 0; i < S*S; i++){
+    const p = i*4;
+    let on;
+    if(hasAlpha) on = data[p+3] > 110;
+    else on = (0.299*data[p] + 0.587*data[p+1] + 0.114*data[p+2]) < 190;
+    if(on){ inside[i] = 1; cnt++; }
+  }
+  if(cnt === 0) throw new Error('empty');
+  // 覆盖面积过大，多半是“黑底白图”，反相取形
+  if(cnt > 0.62*S*S) for(let i = 0; i < S*S; i++) inside[i] = inside[i] ? 0 : 1;
+
+  let minx = S, maxx = -1, miny = S, maxy = -1;
+  for(let y = 0; y < S; y++) for(let x = 0; x < S; x++){
+    if(inside[y*S + x]){
+      if(x < minx) minx = x; if(x > maxx) maxx = x;
+      if(y < miny) miny = y; if(y > maxy) maxy = y;
+    }
+  }
+  if(maxx < 0) throw new Error('empty');
+
+  const e1 = chamfer(inside, S, false);   // 到最近“外部”像素的距离（内部为正深度）
+  const e2 = chamfer(inside, S, true);    // 到最近“内部”像素的距离（外部为外延距离）
+  const dist = new Float32Array(S*S);
+  for(let i = 0; i < S*S; i++) dist[i] = inside[i] ? -e1[i] : e2[i];
+
+  const bw = maxx-minx+1, bh = maxy-miny+1;
+  return {
+    S, inside, dist,
+    cx: (minx + maxx + 1)/2,
+    cy: (miny + maxy + 1)/2,
+    span: Math.max(bw, bh)/2,     // 1 个归一化单位 = span 像素
+    thumb: c.toDataURL(),
+  };
+}
+
+function customSdf(x, y){
+  const c = custom;
+  if(!c) return 1;
+  const d = bilerp(c.dist, c.S, c.cx + x*c.span, c.cy + y*c.span);
+  if(d > 900) return 1;
+  return d / c.span;
+}
+
+/* ---------------- 状态 ---------------- */
+const state = {
+  shape:'circle', layout:'rings',
+  spacing:36, dotSize:31, inner:0.35, falloff:0,
+  minDot:1.2, sizeCurve:1,
+  sizeMode:'radialUp', strength:1,
+  gradAngle:135, gradFold:true, angPhase:0, swirlArms:2, spiralExp:0.5,
+  modK:0, modDepth:0.65, modTwist:0.6, sub:false, subRatio:0.45, fade:0,
+  pulseN:0, pulseDepth:0.5, pulseLight:false,
+  ringCycle:6, ringTwist:7, ringHalves:2,   dotGap:1.25, arcSpin:150, arcCurve:1, rampSharp:0.7,
+  sawCycles:2, arcGap:1.08, sawBase:126, sawTwist:45, sawMin:0.09, sizePow:0.76,
+  ringRatio:1.1111, arcSlots:36, arcMin:0.0331, outer:0.83, galBase:-56, galTwist:80, galMin:0.23, galLog:0, galCore:1, galFloor:0, galPow:1, galStag:1, galRamp:1,
+  traced:null,
+  jitter:0, rot:0, stagger:false, clipEdge:true,
+  dotShape:'circle', svgMerge:true,
+  color:'#111111', bg:'#ffffff', transparent:false,
+  size:1200, blobSeed:1.7,
+};
+
+/* 出厂默认快照：点击预设时先整体复位，避免上一个预设的参数残留 */
+const DEF_SNAPSHOT = JSON.parse(JSON.stringify(state));
+
+const LAYOUTS = [
+  ['rings','同心圆'], ['galaxy','星系环'], ['sawring','锯齿轮环'], ['halfring','半环错位'], ['offset','错位环'], ['burst','放射爆发'],
+  ['grid','方格'], ['hex','六边形'], ['spiral','螺旋'],
+  ['sunflower','向日葵'], ['rose','玫瑰线'], ['lissajous','利萨茹'], ['sqring','同心方环'], ['rays','放射线'],
+  ['truchet','瓦片弧线'], ['packing','圆填充'], ['scatter','有机散点'],
+];
+const SIZE_MODES = [
+  ['uniform','大小一致'], ['radialUp','中心小·外圈大'], ['radialDown','中心大·外圈小'],
+  ['edgeFade','越靠边缘越小'], ['angular','绕一圈渐变'], ['swirl','旋臂式渐变'], ['gradient','斜向渐变'], ['noise','随机大小'],
+  ['diamond','菱形层次'], ['squareGrad','方形层次'], ['hotspot','聚光灯'],
+  ['stripes','斜条纹'], ['checker','棋盘'], ['stepped','分层色阶'],
+];
+const DOT_SHAPES = [
+  ['circle','圆点'], ['square','方点'], ['diamond','菱形'],
+];
+const PRESETS = [
+  ['星系环', {shape:'circle', layout:'galaxy', dotSize:52.6, inner:0.004, sizePow:1, ringRatio:1.1111,
+    arcSlots:36, arcMin:0.012, outer:0.893, galBase:6, galTwist:48, galMin:0.20, galLog:1,
+    galCore:0.15, galFloor:0.0011, galPow:0.8, galStag:1, sawCycles:2, minDot:0, sizeCurve:1,
+    sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false,
+    fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', transparent:false}],
+  ['锯齿轮环', {shape:'circle', layout:'sawring', spacing:6.6, dotSize:44, inner:0.05, falloff:7.7,
+    sawCycles:2, arcGap:1.04, sawBase:132, sawTwist:45, sawMin:0.09, sizePow:0.80, minDot:5, sizeCurve:1,
+    sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0,
+    sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', transparent:false}],
+  ['半环双螺旋', {shape:'circle', layout:'halfring', spacing:9, dotSize:38, inner:0.012, falloff:0.6, ringHalves:2, dotGap:1.3, arcSpin:450, arcCurve:1, rampSharp:1, sizeMode:'uniform', strength:1, clipEdge:false, jitter:0.02, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:0, sizeCurve:1}],
+  ['螺旋奇点',   {shape:'circle', layout:'spiral', spacing:18, dotSize:40, inner:0.004, spiralExp:1.5, sizeMode:'swirl', strength:1, swirlArms:2, angPhase:0.35, clipEdge:false, jitter:0.02, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:0, sizeCurve:1}],
+  ['沿环渐增',   {shape:'circle', layout:'rings', spacing:26, dotSize:19, inner:0.16, falloff:0.7, sizeMode:'angular', strength:0.9, angPhase:0.4, clipEdge:false, jitter:0.06, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#111111', bg:'#ffffff', dotShape:'circle'}],
+  ['错位环',     {shape:'circle', layout:'offset', spacing:14, dotSize:34, inner:0.05, falloff:1.6, ringCycle:9, ringTwist:5, pulseDepth:0.92, sizeMode:'radialUp', strength:1, clipEdge:false, jitter:0.08, fade:0.3, rot:0, color:'#111111', bg:'#ffffff', dotShape:'circle', modK:0, pulseN:0, pulseLight:false, sub:false, stagger:false, minDot:0, sizeCurve:1}],
+  ['放射爆发',   {shape:'circle', layout:'burst', spacing:12, dotSize:30, inner:0.05, falloff:1.0, sizeMode:'radialUp', strength:1, pulseN:6, pulseDepth:0.85, modK:2, modDepth:0.55, modTwist:1.0, stagger:false, sub:false, fade:0.3, clipEdge:false, jitter:0.12, rot:0, color:'#111111', bg:'#ffffff', dotShape:'circle', minDot:0, sizeCurve:1, pulseLight:false}],
+  ['渐变同心圆', {shape:'circle', layout:'rings', spacing:36, dotSize:31, inner:0.35, sizeMode:'radialUp', strength:1, jitter:0, rot:0, clipEdge:true}],
+  ['涡旋',       {shape:'circle', layout:'rings', spacing:28, dotSize:13, inner:0.02, sizeMode:'radialUp', strength:0.9, modK:1, modDepth:0.75, modTwist:1.05, sub:false, subRatio:0.45, fade:0, color:'#ffffff', bg:'#0c0c0c', clipEdge:true, jitter:0, rot:0, dotShape:'circle', stagger:false}],
+  ['青蓝螺旋',   {shape:'circle', layout:'rings', spacing:32, dotSize:17, inner:0.07, sizeMode:'radialUp', strength:0.8, modK:2, modDepth:0.5, modTwist:1.2, sub:true, subRatio:0.42, fade:0.5, color:'#2ab9e8', bg:'#f8fafb', clipEdge:true, jitter:0, rot:0, dotShape:'circle', stagger:false}],
+  ['水波涡旋',   {shape:'circle', layout:'rings', spacing:30, dotSize:15, inner:0.06, sizeMode:'radialUp', strength:0.85, modK:2, modDepth:0.45, modTwist:0.9, sub:false, subRatio:0.45, pulseN:4, pulseDepth:0.45, pulseLight:true, fade:0.35, color:'#ffffff', bg:'#101014', clipEdge:true, jitter:0, rot:0, dotShape:'circle', stagger:false}],
+  ['对角渐变',   {shape:'square', layout:'grid', spacing:44, dotSize:34, inner:0, sizeMode:'gradient', gradAngle:135, gradFold:true, strength:1, jitter:0, rot:0, clipEdge:false}],
+  ['圆点海报',   {shape:'circle', layout:'grid', spacing:38, dotSize:26, inner:0, sizeMode:'edgeFade', strength:0.85, jitter:0, rot:0, clipEdge:true}],
+  ['星芒',       {shape:'star', layout:'rings', spacing:26, dotSize:15, inner:0.05, sizeMode:'radialDown', strength:1, jitter:0, rot:0}],
+  ['向日葵',     {shape:'circle', layout:'sunflower', spacing:30, dotSize:20, inner:0.005, sizeMode:'radialUp', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#101418', dotShape:'circle', minDot:0, sizeCurve:1}],
+  ['玫瑰线',     {shape:'circle', layout:'rose', spacing:44, dotSize:9, inner:0.004, swirlArms:5, sizeMode:'radialUp', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#14101a', dotShape:'circle', minDot:0, sizeCurve:1}],
+  ['利萨茹',     {shape:'circle', layout:'lissajous', spacing:44, dotSize:8, inner:0.004, sizeMode:'radialUp', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#7ee0a2', bg:'#101418', dotShape:'circle', minDot:0, sizeCurve:1}],
+  ['同心方环',   {shape:'square', layout:'sqring', spacing:26, dotSize:22, inner:0.01, falloff:4, sizeMode:'radialDown', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c0c', dotShape:'circle', minDot:0, sizeCurve:1}],
+  ['放射线',     {shape:'circle', layout:'rays', spacing:34, dotSize:16, inner:0.06, swirlArms:20, sizeMode:'radialUp', strength:1, clipEdge:true, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c10', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['瓦片弧线',   {shape:'square', layout:'truchet', spacing:30, dotSize:7, inner:0, sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#2d6cdf', bg:'#f6f7f9', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['圆填充',     {shape:'circle', layout:'packing', spacing:30, dotSize:15, inner:0.005, sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#101014', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['有机散点',   {shape:'circle', layout:'scatter', spacing:26, dotSize:10, inner:0.005, sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#3a3a36', bg:'#f4f3ee', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['经典半调',   {shape:'circle', layout:'grid', spacing:24, dotSize:17, inner:0, sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['中心爆发',   {shape:'circle', layout:'rings', spacing:20, dotSize:24, inner:0.02, sizeMode:'radialDown', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['波点云',     {shape:'circle', layout:'scatter', spacing:24, dotSize:11, inner:0.005, sizeMode:'diamond', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c10', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['同心色阶',   {shape:'circle', layout:'rings', spacing:22, dotSize:16, inner:0.01, sizeMode:'stepped', pulseN:6, strength:1, clipEdge:false, jitter:0, rot:0, modK:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c0c', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['斜纹波点',   {shape:'circle', layout:'grid', spacing:26, dotSize:14, inner:0, sizeMode:'stripes', modK:3, gradAngle:45, angPhase:0, strength:1, clipEdge:false, jitter:0, rot:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c0c', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['棋盘点阵',   {shape:'square', layout:'grid', spacing:28, dotSize:16, inner:0, sizeMode:'checker', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['聚光波点',   {shape:'circle', layout:'grid', spacing:26, dotSize:22, inner:0, sizeMode:'hotspot', angPhase:0.5, strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['六边蜂巢',   {shape:'circle', layout:'hex', spacing:22, dotSize:15, inner:0.01, sizeMode:'uniform', strength:1, clipEdge:false, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c0c', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['爱心点阵',   {shape:'heart', layout:'rings', spacing:20, dotSize:12, inner:0.02, sizeMode:'radialUp', strength:1, clipEdge:true, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#000000', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+  ['齿轮转盘',   {shape:'gear', layout:'rings', spacing:18, dotSize:11, inner:0.05, sizeMode:'angular', angPhase:0.3, strength:1, clipEdge:true, jitter:0, rot:0, modK:0, pulseN:0, sub:false, fade:0, color:'#ffffff', bg:'#0c0c0c', dotShape:'circle', minDot:1.2, sizeCurve:1}],
+];
+
+/* ---------------- 生成点阵 ---------------- */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function buildDots(){
+  const st = state;
+  if(st.traced) return st.traced;      // 描摹模式：直接复用测出来的点，不再生成
+  const pitch = st.spacing / UNIT;
+  const baseR = (st.dotSize / 2) / UNIT;
+  const sdf = (st.shape === 'custom' && custom) ? customSdf : (SHAPES[st.shape] || SHAPES.circle).sdf;
+  const inner = st.inner;
+  const rot = st.rot * Math.PI / 180;
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const rand = mulberry32(20261112);
+  const out = [];
+  const MAX = 60000;
+
+  const ga = st.gradAngle * Math.PI / 180;
+  const gax = Math.cos(ga), gay = Math.sin(ga);
+
+  const sizeF = (rn, depth, px, py) => {
+    let f = 1;
+    const t = Math.min(1, Math.max(0, (rn - inner) / Math.max(1e-3, 1 - inner)));
+    switch(st.sizeMode){
+      case 'radialUp':   f = 0.16 + 1.02*Math.pow(t, 1.15); break;
+      case 'radialDown': f = 1.18 - 1.02*Math.pow(t, 1.15); break;
+      case 'edgeFade':   f = 0.18 + 1.00*Math.min(1, depth/(pitch*2.6)); break;
+      case 'angular': {
+        // 沿角度 0→2π 单调递增，一圈走完一轮；angPhase 让每圈起点逐层旋转成螺旋
+        let th = (Math.atan2(py, px) + Math.PI) / TAU;
+        th = (th + st.angPhase * rn + 10) % 1;
+        f = 0.14 + 1.04 * th;
+        break;
+      }
+      case 'swirl': {
+        // 径向增长 × 角度锯齿：外圈大、内圈小；沿一圈从小到最大后断崖回落。
+        // 一圈走 arms 轮 → arms 条大点臂；相位随半径平移 → 断层旋转成螺旋
+        let th = (Math.atan2(py, px) + Math.PI) / TAU;
+        th = (th * Math.max(1, Math.round(st.swirlArms)) + st.angPhase * rn + 100) % 1;
+        const grow = 0.10 + 0.90 * Math.min(1, rn);
+        f = grow * (0.10 + 0.90 * th) * 1.16;
+        break;
+      }
+      case 'gradient': {
+        // 沿指定方向投影，折叠后取绝对值 —— 得到以某条直线为“小点轴”的对称渐变
+        let u = (px*gax + py*gay) / 1.4;
+        u = st.gradFold ? Math.abs(u) : (u + 1) / 2;
+        f = 0.20 + 1.00 * Math.min(1, Math.max(0, u));
+        break;
+      }
+      case 'noise':      f = 0.25 + 1.15*rand(); break;
+      case 'diamond': {
+        // 菱形渐变：按曼哈顿距离 |x|+|y| 递增，等值线是菱形而非圆
+        const dm = (Math.abs(px) + Math.abs(py)) / 1.4;
+        const t2 = Math.min(1, Math.max(0, (dm - inner) / Math.max(1e-3, 1 - inner)));
+        f = 0.16 + 1.02*Math.pow(t2, 1.15);
+        break;
+      }
+      case 'squareGrad': {
+        // 方形渐变：按切比雪夫距离 max(|x|,|y|) 递增，等值线是方形
+        const cs = Math.max(Math.abs(px), Math.abs(py));
+        const t2 = Math.min(1, Math.max(0, (cs - inner) / Math.max(1e-3, 1 - inner)));
+        f = 0.16 + 1.02*Math.pow(t2, 1.15);
+        break;
+      }
+      case 'hotspot': {
+        // 光斑：偏心亮点，按高斯衰减 —— 亮点位置由“每圈相位旋转”控制角度
+        const ha = st.angPhase * Math.PI;
+        const hx = 0.48 * Math.cos(ha), hy = 0.48 * Math.sin(ha);
+        const dd = (px-hx)*(px-hx) + (py-hy)*(py-hy);
+        f = 0.16 + 1.16 * Math.exp(-dd / 0.30);
+        break;
+      }
+      case 'stripes': {
+        // 斜条纹：沿渐变方向做正弦条纹，条数由“瓣数”控制
+        let u = (px*gax + py*gay) / 1.4;
+        const cnt = Math.max(1, Math.round(st.modK) || 4);
+        f = 0.22 + 1.05 * (0.5 + 0.5 * Math.sin(u * Math.PI * 2 * cnt + st.angPhase * 6));
+        break;
+      }
+      case 'checker': {
+        // 棋盘：按点距划格，棋盘格交替大/小点（rot 可旋转格向）
+        const c = Math.max(0.01, pitch);
+        const ix = Math.floor(px / c + 1e4), iy = Math.floor(py / c + 1e4);
+        f = ((ix + iy) % 2 === 0) ? 1.14 : 0.34;
+        break;
+      }
+      case 'stepped': {
+        // 阶梯环：半径分档，同档内点完全等大（波纹数控制档位数）
+        const steps = Math.max(2, Math.round(st.pulseN) || 5);
+        f = 0.20 + 1.02 * (Math.floor(t * steps) + 0.5) / steps;
+        break;
+      }
+      default:           f = 1;
+    }
+    return 1 + (f - 1) * st.strength;
+  };
+
+  const take = (x, y, mul, fOverride) => {
+    if(out.length >= MAX) return;
+    const rx = x*cos - y*sin, ry = x*sin + y*cos;
+    const d = sdf(rx, ry);
+    if(d > 0) return;                       // 轮廓之外
+    const rn = Math.hypot(rx, ry);
+    if(rn < inner - 1e-6) return;           // 内孔之内
+    let f = (fOverride == null) ? sizeF(rn, -d, rx, ry) : fOverride;
+    let light = null;
+    if(fOverride == null){
+      if(st.modK > 0){
+        // 沿角度做正弦调制，相位随半径平移 —— 大点区跟着转，形成漩涡
+        const th = Math.atan2(ry, rx);
+        f *= Math.max(0.04, 1 + st.modDepth * Math.cos(st.modK*th - st.modTwist*rn*TAU));
+      }
+      if(st.pulseN > 0){
+        // 径向脉冲：大小随半径做同心波纹
+        const w = 0.5 + 0.5*Math.cos(st.pulseN * rn * TAU);
+        f *= Math.max(0.04, 1 + st.pulseDepth * (w*2 - 1));
+        if(st.pulseLight) light = w;
+      }
+    }
+    const m = mul || 1;
+    let r = baseR * f * m;
+    const depth = -d;
+    const lim = st.clipEdge ? Math.max(depth * 0.92, baseR * 0.1) : Infinity;
+    if(lim < Infinity) r = Math.min(r, lim);
+    if(r < 0.0006) return;
+    let jx = 0, jy = 0;
+    if(st.jitter > 0){
+      const j = pitch * st.jitter * 0.45;
+      jx = (rand() - 0.5) * 2 * j;
+      jy = (rand() - 0.5) * 2 * j;
+    }
+    out.push({x: rx + jx, y: ry + jy, r, light, m, lim});
+  };
+
+  if(st.layout === 'rings'){
+    const ring = (r, mul, k, extraOff) => {
+      // 外圈稀疏：有效点距随半径放大，于是越往外点越散
+      const pt = pitch * (1 + st.falloff * r);
+      const n = Math.max(1, Math.round(TAU * r / pt));
+      const off = (extraOff || 0) + (st.stagger ? (k % 2) * (Math.PI / n) : 0);
+      for(let i = 0; i < n; i++){
+        const a = off + i * TAU / n;
+        take(r * Math.cos(a), r * Math.sin(a), mul);
+      }
+    };
+    let k = 0;
+    let r = Math.max(inner, pitch*0.45);   // 避免内孔为 0 时最内圈挤成一点
+    while(r <= 1.0001 && k < 4000){
+      ring(r, 1, k, 0);
+      const step = pitch * (1 + st.falloff * r);   // 环间距同样随半径变大
+      if(st.sub){
+        const rs = r + step*0.5;
+        if(rs < 1.02){
+          // 环缝里插一圈更小的点，角向错开半格 —— 参考图那种细密第二层
+          const pt = pitch * (1 + st.falloff * r);
+          ring(rs, st.subRatio, k, Math.PI / Math.max(1, Math.round(TAU * r / pt)));
+        }
+      }
+      r += step;
+      k++;
+    }
+  } else if(st.layout === 'burst'){
+    /* 放射爆发：整环的点径按半径周期起伏，形成「大点带 / 小点带」交替。
+       点距与点径挂钩，所以大点环点数少、小点环点数多；环与环再逐圈旋转错开成旋臂。 */
+    let r = Math.max(inner, pitch*0.6), idx = 0;
+    while(r <= 1.02 && idx < 240){
+      const step = pitch * (1 + st.falloff * r);
+      // 把波峰压尖：大点只占 1~2 环，环带之间留出真正的空隙
+      const w = Math.pow(0.5 + 0.5 * Math.cos(st.pulseN * r * TAU), 5);
+      const factor = (1 - st.pulseDepth) + st.pulseDepth * w;
+      // 角向点数只按「满尺寸」直径算，与环带无关：大点环、小点环点数一致，只有大小不同
+      const dia = baseR * 2 * sizeF(r, 1, r, 0);
+      const arc = Math.max(dia * 1.45, step * 0.8) * (1 + st.falloff * r * 0.5);
+      const n = Math.min(160, Math.max(6, Math.round(TAU * r / arc)));
+      const off = idx * 0.11;   // 逐圈错开，形成旋臂的骨架
+      for(let j = 0; j < n; j++){
+        const t = j * TAU / n;
+        const a = off + t;
+        // 环带(径向) × 旋臂(角向)：大点只落在两者同时抬升的弧段上
+        let angW = 1;
+        if(st.modK > 0){
+          const w2 = 0.5 + 0.5 * Math.cos(st.modK * t - st.modTwist * r * TAU);
+          angW = (1 - st.modDepth) + st.modDepth * Math.pow(w2, 1.6);
+        }
+        const rr = r + (rand() - 0.5) * step * 0.42;
+        const mul = factor * angW * (0.85 + 0.30 * rand());
+        take(rr * Math.cos(a), rr * Math.sin(a), mul);
+      }
+      r += step;   // 径向环距独立，不随点径变化 → 保持细密的环带
+      idx++;
+    }
+  } else if(st.layout === 'galaxy'){
+    /* 星系环：环半径是等比数列（r ×= ringRatio），骨架等价于对数螺旋，
+       但每一环本身是标准正圆。环上点等角距，外圈固定 arcSlots 个角位，
+       内圈因为挤不下才减少；点径恒等于环半径的固定比例（sizePow=1）。
+       环内点径沿角度线性「上升」，每 180° 断崖回弹一次；断层角随半径漂移，
+       两条断崖线错开成漩涡 —— 看上去像星系旋臂，其实是同心圆。 */
+    const cyc  = Math.max(1, Math.round(st.sawCycles));
+    const q    = Math.max(1.002, st.ringRatio);
+    const nMax = Math.max(3, Math.round(st.arcSlots));
+    const rEnd = Math.max(0.1, st.outer);
+    let r = Math.max(inner, 0.004), k = 0;
+    while(r <= rEnd + 1e-6 && k < 2000){
+      // 点数必须是锯齿周期数的整数倍：要么把 n 取整到 cyc 的倍数，
+      // 否则 180°（第二个波峰）落不到格点上 —— 会出现「上半条弧连贯、下半条断成台阶」
+      let n = Math.min(nMax, Math.max(3, Math.round(TAU * r / st.arcMin)));
+      n = Math.min(nMax, Math.max(cyc * 2, Math.round(n / cyc) * cyc));
+      const Rmax = baseR * Math.pow(r, st.sizePow);
+      const jump = st.galBase + st.galTwist * (st.galLog ? Math.log(Math.max(r, 0.004)) : r);
+      // 角网格精确对齐断层角：每环都有一颗点正好坐在最小点上，
+      // 暗缝就是一条光滑的螺旋（±一格等价，回绕处看不出接缝）
+      const slot = 360 / Math.max(1, n);
+      const off  = (((jump % slot) + slot) % slot) * st.galStag;
+      // 反差在靠近圆心时衰减：中心那片点径趋于一致，才不会缩成黑洞
+      const tt = Math.min(1, Math.max(1e-6, r / rEnd));
+      const gmin = 1 - (1 - st.galMin) * Math.pow(tt, st.galCore);
+      for(let j = 0; j < n; j++){
+        const aNom = (j * 360 / n) % 360;              // 环的名义角（不含错位）
+        const aUp  = (aNom + off) % 360;               // 实际落点角
+        // 锯齿相位用「实际落点角」算：尺寸必须和点的真实位置对应，
+        // 否则奇数环的点会被涂上邻位的尺寸 → 整个中心看着不规律
+        let ph = (cyc * (aUp - jump) / 360) % 1;
+        if(ph < 0) ph += 1;
+        // 锯齿曲线：指数 <1 → 快速升到接近最大并保持（亮臂更粗壮，如参考图）
+        const ramp = gmin + (1 - gmin) * Math.pow(ph, st.galRamp);
+        const a = aUp * Math.PI / 180;                 // y 轴朝下 → 取负号还原数学角
+        // 核心软下限：点径小于它时平滑地收敛到它，而不是硬截断（硬截断会在过渡处出现亮环）
+        let Rd = Rmax * ramp;
+        if(st.galFloor > 0) Rd = Math.pow(Math.pow(Rd, 3) + Math.pow(st.galFloor, 3), 1/3);
+        take(r * Math.cos(a), -r * Math.sin(a), 1, Rd / baseR);
+        // 镜像点：转过 180°，尺寸与本体完全相同 → 结构上保证严格的 180° 对称
+      }
+      // 环距 = (q−1)·r·(r/rEnd)^(galPow−1)：幂次 >1 时靠中心收得更紧，花纹更细密
+      r *= 1 + (q - 1) * Math.pow(Math.min(1, r / rEnd), st.galPow - 1);
+      k++;
+    }
+    // 中心亮核（“眼睛”）：参考图最中心有一颗独立的亮点
+  } else if(st.layout === 'sunflower'){
+    /* 向日葵：费 Vogel 模型 r=c√n, θ=n·137.508° —— 自然界最经典的点排布 */
+    const GA  = Math.PI * (3 - Math.sqrt(5));
+    const N   = Math.max(80, Math.round(2600 / Math.max(5, st.spacing)));
+    const R   = Math.min(1, st.outer || 0.9);
+    const rot = st.rot * Math.PI / 180;
+    for(let i = 0; i < N; i++){
+      const t  = (i + 0.5) / N;
+      const rn = R * Math.sqrt(t);
+      const a  = i * GA + rot;
+      take(rn * Math.cos(a), rn * Math.sin(a));
+    }
+  } else if(st.layout === 'rose'){
+    /* 玫瑰线：r = s·cos(k·θ)，由外向内多层缩小，花瓣数由“螺旋臂数”控制 */
+    const k0 = Math.max(2, Math.round(st.swirlArms || 5));
+    const levels = Math.max(2, Math.round(760 / Math.max(8, st.spacing)));
+    for(let L = 0; L < levels; L++){
+      const s = 1 - L / levels;
+      const steps = Math.max(36, Math.round(170 * s));
+      for(let i = 0; i < steps; i++){
+        const t = i / steps * Math.PI * 2;
+        const rr = s * Math.cos(k0 * t);
+        take(rr * Math.cos(t), rr * Math.sin(t));
+      }
+    }
+  } else if(st.layout === 'lissajous'){
+    /* 利萨茹：x=sin(3t+π/2), y=sin(2t)，多层缩小 */
+    const levels = Math.max(2, Math.round(760 / Math.max(8, st.spacing)));
+    for(let L = 0; L < levels; L++){
+      const s = 1 - L / levels;
+      const steps = Math.max(48, Math.round(240 * s));
+      for(let i = 0; i < steps; i++){
+        const t = i / steps * Math.PI * 2;
+        take(s * Math.sin(3 * t + Math.PI / 2), s * Math.sin(2 * t));
+      }
+    }
+  } else if(st.layout === 'sqring'){
+    /* 同心方环：沿方形周长等距摆点，由外向内逐层缩小 */
+    const pitch = Math.max(3, st.spacing / UNIT);
+    let h = Math.min(1, st.outer || 0.9);
+    let k = 0;
+    const shrink = Math.max(0.10, Math.min(0.42, 0.10 + st.falloff * 0.028));
+    while(h > 0.03 && k < 60){
+      const per = 8 * h;
+      const n = Math.max(4, Math.round(per / pitch));
+      const off = (k % 2) * 0.5;
+      for(let i = 0; i < n; i++){
+        const t = (i + off) / n * 4;
+        const side = Math.floor(t), fu = t - side;
+        let px, py;
+        if(side === 0){ px = -h + 2*h*fu; py = -h; }
+        else if(side === 1){ px = h; py = -h + 2*h*fu; }
+        else if(side === 2){ px = h - 2*h*fu; py = h; }
+        else { px = -h; py = h - 2*h*fu; }
+        take(px, py);
+      }
+      h *= (1 - shrink);
+      k++;
+    }
+  } else if(st.layout === 'rays'){
+    /* 放射线：从内孔向外沿射线等距摆点，射线数由“螺旋臂数”控制 */
+    const rays  = Math.max(8, Math.round(st.swirlArms || 16));
+    const R     = Math.min(1, st.outer || 0.9);
+    const r0    = Math.max(0.03, st.inner);
+    const pitch = Math.max(3, st.spacing / UNIT);
+    const rot   = st.rot * Math.PI / 180;
+    const steps = Math.max(2, Math.round((R - r0) / pitch));
+    for(let i = 0; i < rays; i++){
+      const a = i / rays * Math.PI * 2 + rot;
+      for(let s = 0; s <= steps; s++){
+        const rr = r0 + (R - r0) * s / steps;
+        take(rr * Math.cos(a), rr * Math.sin(a));
+      }
+    }
+  } else if(st.layout === 'truchet'){
+    /* 瓦片弧线：Truchet 瓦片，每格两段 1/4 圆弧随机朝向 —— 相邻格的弧自然连成迷宫般的曲线 */
+    const pitch = Math.max(0.02, st.spacing / UNIT);
+    const hp = pitch / 2;
+    const n = Math.max(1, Math.round(2 / pitch));
+    const per = Math.max(3, Math.round((Math.PI / 2) * hp / (pitch * 0.22)));
+    for(let iy = 0; iy < n; iy++){
+      for(let ix = 0; ix < n; ix++){
+        const cx = -1 + pitch * (ix + 0.5), cy = -1 + pitch * (iy + 0.5);
+        const flip = rand() < 0.5;
+        const corners = flip ? [[-hp,-hp],[hp,hp]] : [[hp,-hp],[-hp,hp]];
+        for(const [ox, oy] of corners){
+          const base = Math.atan2(0 - oy, 0 - ox);   // 指向格心方向
+          for(let i = 0; i < per; i++){
+            const t = (i + 0.5) / per * (Math.PI / 2);
+            const a = base + t;
+            const X = ox + Math.cos(a) * hp, Y = oy + Math.sin(a) * hp;
+            take(cx + X, cy + Y);   // 本体坐标 = 瓦片中心 + 角内偏移
+          }
+        }
+      }
+    }
+  } else if(st.layout === 'packing'){
+    /* 圆填充：随机撒点、半径由“到已放圆的距离”决定 —— 大小圆互相嵌合不留空隙 */
+    const pitch = Math.max(0.015, st.spacing / UNIT);
+    const maxR = pitch * 0.5, minR = pitch * 0.12;
+    const N = Math.max(120, Math.round(5 / (pitch * pitch)));
+    const placed = [];
+    for(let tries = 0; tries < N * 60 && placed.length < N; tries++){
+      const px = -1 + 2 * rand(), py = -1 + 2 * rand();
+      let r = maxR;
+      for(const q of placed){
+        const dd = Math.hypot(px - q.x, py - q.y) - q.r;
+        if(dd < minR){ r = -1; break; }
+        if(dd < r) r = dd;
+      }
+      if(r < minR) continue;
+      const before = out.length;
+      take(px, py, 1, r / baseR);
+      if(out.length > before) placed.push({ x: px, y: py, r: r * 0.92 });
+    }
+  } else if(st.layout === 'scatter'){
+    /* 有机散点：蓝噪声式 dart throwing —— 最小间距拒绝采样，点均匀但无网格感 */
+    const pitch = Math.max(0.015, st.spacing / UNIT);
+    const minD = pitch * 0.78;
+    const N = Math.max(150, Math.round(3.6 / (pitch * pitch)));
+    const placed = [];
+    for(let tries = 0; tries < N * 50 && placed.length < N; tries++){
+      const px = -1 + 2 * rand(), py = -1 + 2 * rand();
+      let ok = true;
+      for(const q of placed){
+        const dd = (px - q.x) * (px - q.x) + (py - q.y) * (py - q.y);
+        if(dd < minD * minD){ ok = false; break; }
+      }
+      if(ok){ placed.push({ x: px, y: py }); take(px, py); }
+    }
+  } else if(st.layout === 'sawring'){
+    /* 锯齿轮环：每一环是真正的正圆（同一环上所有点半径完全相等），环上点等角距。
+       环内点径沿角度线性变化 —— 从一个最大值一路降到最小值，走完一圈断崖回弹，
+       每圈锯 sawCycles 次；断层角随半径反向偏转，分界线于是连成 S 形，
+       视觉上像两条螺旋在转，本质却是同心圆。
+       环距与最大点径都随半径线性放大 → 外圈大点、内圈针尖。 */
+    const cyc = Math.max(1, Math.round(st.sawCycles));
+    const fsaw = Math.max(0, st.falloff);        // 环距成长率
+    const p0 = pitch;                            // r=0 处的环距
+    let r = Math.max(inner, p0 * 0.5), k = 0;
+    while(r <= 1.0001 && k < 4000){
+      const step = p0 * (1 + fsaw * r);                  // 本环环距
+      const Rmax = baseR * Math.pow(r, st.sizePow);      // 本环最大点半径（幂律：外圈陡增、内圈收得住）
+      const n = Math.min(720, Math.max(3, Math.round(TAU * r / (step * st.arcGap))));
+      const jump = st.sawBase - st.sawTwist * r;         // 断层角（度）
+      for(let j = 0; j < n; j++){
+        const aDeg = j * 360 / n;
+        // 画布 y 轴朝下，角度是顺时针的；换算成数学角（逆时针）再算锯齿，
+        // 这样「断层角 126°」指的就是屏幕上的左上方向，和眼睛看到的一致
+        const aUp = (360 - aDeg) % 360;
+        let ph = (cyc * (aUp - jump) / 360) % 1;
+        if(ph < 0) ph += 1;
+        const ramp = 1 - (1 - st.sawMin) * ph;           // 线性锯齿
+        const a = aDeg * Math.PI / 180;
+        take(r * Math.cos(a), r * Math.sin(a), 1, Rmax * ramp / baseR);
+      }
+      r += step;
+      k++;
+    }
+  } else if(st.layout === 'halfring'){
+    /* 半环错位：每一环由 N 段「从小到大」的半圈拼成，环上点等距；
+       下一环整体转过一个角度。段与段的断层逐环偏移 → 看起来像旋转的双螺旋。 */
+    const halves = Math.max(1, Math.round(st.ringHalves));
+    // 固定 N 条螺旋臂：尺寸只由「臂编号」决定，角度随半径连续旋转。
+    // 同一条臂上的点从中心到外缘逐颗变大且首尾接续 → 连贯的斜链
+    const diaMax = 2 * baseR * 1.18;
+    const N = halves * Math.max(3, Math.round(TAU / (diaMax * st.dotGap) / halves));
+    let r = Math.max(inner, pitch*0.45), k = 0;
+    while(r <= 1.0001 && k < 4000){
+      // 纯对数螺旋：grow ∝ r，环距 = 角向弧长 = 2πr/N。
+      // 点径 / 点距 恒为 1/dotGap → 处处分离；中心环距随 r 缩小 → 细密螺旋无条纹
+      const grow = Math.min(1, r);
+      const cell = TAU * r / N;
+      // 骨架是对数螺旋（r 指数增长），相位必须 ∝ ln(r) 才是等角螺旋；
+      // 用 ∝ r 会中心不转、外圈才转，出现楔形空洞
+      const lr = Math.log(r / inner) / Math.log(1 / Math.max(inner, 1e-4));
+      const spin = st.arcSpin * Math.PI/180 * Math.pow(lr, st.arcCurve);
+      for(let j = 0; j < N; j++){
+        const ph = (halves * j / N) % 1;
+        const f = (0.10 + 0.90 * Math.pow(ph, st.rampSharp)) * grow * 1.18;
+        const a = j * TAU / N + spin;
+        take(r * Math.cos(a), r * Math.sin(a), 1, f);
+      }
+      r += cell;
+      k++;
+    }
+  } else if(st.layout === 'offset'){
+    /* 错位环：每一环是一个尺寸等级、环上点等大；尺寸按环号从小到大循环，
+       每环再固定错开一个角度 —— 大点连成的螺旋弧带是错位累积出来的，不需要角向波。 */
+    let r = Math.max(inner, pitch*0.6), idx = 0;
+    const cyc = Math.max(2, Math.round(st.ringCycle));
+    while(r <= 1.02 && idx < 260){
+      const phase = (idx % cyc) / (cyc - 1);            // 0 → 1：这一轮由小到大
+      const level = (1 - st.pulseDepth) + st.pulseDepth * Math.pow(phase, 0.85);
+      const step = pitch * (1 + st.falloff * r);
+      const dia = baseR * 2 * sizeF(r, 1, r, 0);       // 满尺寸直径，决定每环点数
+      const arc = Math.max(dia * 1.5, step * 0.8) * (1 + st.falloff * r * 0.5);
+      const n = Math.min(160, Math.max(6, Math.round(TAU * r / arc)));
+      const off = idx * st.ringTwist * Math.PI / 180;  // 逐环累积错位
+      for(let j = 0; j < n; j++){
+        const a = off + j * TAU / n;
+        const rr = r + (rand() - 0.5) * step * 0.30;
+        take(rr * Math.cos(a), rr * Math.sin(a), level * (0.9 + 0.2 * rand()));
+      }
+      r += step;
+      idx++;
+    }
+  } else if(st.layout === 'grid'){
+    const n = Math.ceil(1.12 / pitch);
+    for(let i = -n; i <= n; i++)
+      for(let j = -n; j <= n; j++)
+        take(i * pitch, j * pitch);
+  } else if(st.layout === 'hex'){
+    const n = Math.ceil(1.12 / pitch), rowH = pitch * 0.866;
+    for(let j = -n, row = 0; j <= n; j++, row++){
+      const xo = (row % 2) ? pitch/2 : 0;
+      for(let i = -n; i <= n; i++)
+        take(i * pitch + xo, j * rowH);
+    }
+  } else {
+    // 向日葵螺旋：r = (i/N)^exp。exp=0.5 是面积均匀；exp>1 时中心急剧收束成奇点
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    const ex = st.spiralExp;
+    const N = Math.min(14000, Math.max(60, Math.round(1.55 / (pitch*pitch))));
+    for(let i = 1; i <= N; i++){
+      const r = 1.02 * Math.pow(i / N, ex);
+      const a = i * ga;
+      take(r * Math.cos(a), r * Math.sin(a));
+    }
+  }
+
+  /* 尺寸后处理：只改最终半径，所以不受布局 / 调制方式影响
+     —— 这就是“把小的点抬起来，又不让大的点变大”的开关 */
+  if(out.length){
+    if(st.sizeCurve !== 1){
+      let maxR = 0;
+      for(const d of out) if(d.r > maxR) maxR = d.r;
+      if(maxR > 0){
+        const g = st.sizeCurve;
+        for(const d of out) d.r = Math.min(maxR * Math.pow(d.r / maxR, g), d.lim);
+      }
+    }
+    if(st.minDot > 0){
+      const minR = (Math.min(st.minDot, st.dotSize) / 2) / UNIT;
+      for(const d of out){
+        if(d.r < minR * d.m) d.r = Math.min(minR * d.m, d.lim);
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------------- 绘制 ---------------- */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let dotCount = 0, raf = 0;
+
+const FADE_BUCKETS = 10;
+
+function dotInto(target, d, S, cx, cy){
+  const px = cx + d.x*S, py = cy + d.y*S, pr = d.r*S;
+  if(state.dotShape === 'square'){
+    target.rect(px - pr, py - pr, pr*2, pr*2);
+  } else if(state.dotShape === 'diamond'){
+    target.moveTo(px, py - pr);
+    target.lineTo(px + pr, py);
+    target.lineTo(px, py + pr);
+    target.lineTo(px - pr, py);
+    target.closePath();
+  } else {
+    target.moveTo(px + pr, py);
+    target.arc(px, py, pr, 0, TAU);
+  }
+}
+
+/* 每个点的最终浓淡：大小→透明 与 波纹明暗 都在这里合成 */
+function toneBuckets(dots){
+  let maxR = 0;
+  for(const d of dots) if(d.r > maxR) maxR = d.r;
+  return dots.map(d=>{
+    let a = 1 - state.fade * (1 - Math.min(1, maxR ? d.r/maxR : 1));
+    if(d.light != null) a *= 0.30 + 0.70 * d.light;
+    return Math.min(1, Math.max(0.05, a));
+  });
+}
+
+function paint(c, size){
+  const S = size * 0.46, cx = size/2, cy = size/2;
+  const dots = buildDots();
+  const tone = (state.fade > 0 || state.pulseLight) ? toneBuckets(dots) : null;
+  c.fillStyle = state.color;
+
+  if(!tone){
+    c.beginPath();
+    for(const d of dots) dotInto(c, d, S, cx, cy);
+    c.fill();
+  } else {
+    const groups = [], alphas = [];
+    for(let i = 0; i < FADE_BUCKETS; i++){ groups.push(new Path2D()); alphas.push(0); }
+    for(let i = 0; i < dots.length; i++){
+      let b = Math.floor(tone[i] * FADE_BUCKETS);
+      if(b >= FADE_BUCKETS) b = FADE_BUCKETS - 1;
+      if(b < 0) b = 0;
+      alphas[b] = (b + 1) / FADE_BUCKETS;
+      dotInto(groups[b], dots[i], S, cx, cy);
+    }
+    for(let b = 0; b < FADE_BUCKETS; b++){
+      if(!alphas[b]) continue;
+      c.globalAlpha = alphas[b];
+      c.fill(groups[b]);
+    }
+    c.globalAlpha = 1;
+  }
+  return dots.length;
+}
+
+/* 单个点的 SVG 路径片段 */
+function dotSeg(px, py, r){
+  const q = n => +n.toFixed(2);
+  if(state.dotShape === 'square'){
+    return 'M'+q(px-r)+' '+q(py-r)+'h'+q(2*r)+'v'+q(2*r)+'h'+q(-2*r)+'z';
+  }
+  if(state.dotShape === 'diamond'){
+    return 'M'+q(px)+' '+q(py-r)+'L'+q(px+r)+' '+q(py)+'L'+q(px)+' '+q(py+r)+'L'+q(px-r)+' '+q(py)+'z';
+  }
+  return 'M'+q(px+r)+' '+q(py)+'a'+q(r)+' '+q(r)+' 0 1 0 '+q(-2*r)+' 0a'+q(r)+' '+q(r)+' 0 1 0 '+q(2*r)+' 0';
+}
+
+function render(){
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(()=>{
+    const size = state.size;
+    if(cv.width !== size){ cv.width = size; cv.height = size; }
+    ctx.clearRect(0, 0, size, size);
+    if(!state.transparent){ ctx.fillStyle = state.bg; ctx.fillRect(0, 0, size, size); }
+    dotCount = paint(ctx, size);
+    document.getElementById('metaSize').textContent = size + ' × ' + size;
+    document.getElementById('metaCount').textContent = dotCount.toLocaleString() + ' 个点';
+  });
+}
+
+/* ---------------- 导出 ---------------- */
+function download(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+}
+/* —— 作品保存 / 载入：一个文件带走点阵（SVG）和全部参数 —— */
+/* 作品库：localStorage 持久化，保存/载入都在应用内完成 */
+const WORKS_KEY = 'dotfield_works_v1';
+const worksStore = {
+  all(){ try{ return JSON.parse(localStorage.getItem(WORKS_KEY)) || []; }catch(e){ return []; } },
+  add(w){ const a=this.all(); a.unshift(w); try{ localStorage.setItem(WORKS_KEY, JSON.stringify(a)); return true; }catch(e){ return false; } },
+  remove(id){ localStorage.setItem(WORKS_KEY, JSON.stringify(this.all().filter(w=>w.id!==id))); }
+};
+document.getElementById('btnSaveWork').onclick = ()=>{
+  const works = worksStore.all();
+  const w = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    name: '作品 ' + new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),
+    savedAt: new Date().toISOString(),
+    params: JSON.parse(JSON.stringify(state)),
+    thumb: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString(0.085))
+  };
+  const ok = worksStore.add(w);
+  toast(ok ? '已保存到作品库（共 ' + worksStore.all().length + ' 个）' : '浏览器存储空间不足，请先删除部分作品');
+};
+document.getElementById('btnLoadWork').onclick = openWorks;
+
+
+
+function svgString(scale){
+  const size = Math.round(state.size * scale);
+  const S = size * 0.46, c = size/2;
+  const dots = buildDots();
+  const f = n => +n.toFixed(2);   // 用 toFixed 归整，避免 565.0799999999 这种浮点尾巴进到文件里
+  const shape = state.dotShape;
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'">\n';
+  if(!state.transparent) s += '<rect width="'+size+'" height="'+size+'" fill="'+state.bg+'"/>\n';
+
+  const tone = state.fade > 0 || state.pulseLight ? toneBuckets(dots) : null;
+  if(tone){
+    // 与画布同一套分桶，保证导出和预览的浓淡完全一致
+    const seg = [], used = [];
+    for(let i = 0; i < FADE_BUCKETS; i++){ seg.push(''); used.push(false); }
+    for(let i = 0; i < dots.length; i++){
+      let b = Math.floor(tone[i] * FADE_BUCKETS);
+      if(b >= FADE_BUCKETS) b = FADE_BUCKETS - 1;
+      if(b < 0) b = 0;
+      used[b] = true;
+      const dd = dots[i];
+      seg[b] += dotSeg(f(c + dd.x*S), f(c + dd.y*S), f(dd.r*S));
+    }
+    for(let b = 0; b < FADE_BUCKETS; b++){
+      if(!used[b]) continue;
+      s += '<path fill="'+state.color+'" fill-opacity="'+((b+1)/FADE_BUCKETS).toFixed(2)+'" d="'+seg[b]+'"/>\n';
+    }
+  } else if(state.svgMerge){
+    let d = '';
+    for(const dd of dots) d += dotSeg(f(c+dd.x*S), f(c+dd.y*S), f(dd.r*S));
+    s += '<path fill="'+state.color+'" d="'+d+'"/>\n';
+  } else {
+    s += '<g fill="'+state.color+'">\n';
+    for(const dd of dots){
+      const px = f(c + dd.x*S), py = f(c + dd.y*S), r = f(dd.r*S);
+      if(shape === 'square')       s += '<rect x="'+f(px-r)+'" y="'+f(py-r)+'" width="'+f(2*r)+'" height="'+f(2*r)+'"/>\n';
+      else if(shape === 'diamond') s += '<path d="'+dotSeg(px,py,r)+'"/>\n';
+      else                         s += '<circle cx="'+px+'" cy="'+py+'" r="'+r+'"/>\n';
+    }
+    s += '</g>\n';
+  }
+  s += '</svg>';
+  return s;
+}
+
+function exportPNG(scale){
+  const size = Math.round(state.size * scale);
+  const tc = document.createElement('canvas');
+  tc.width = tc.height = size;
+  const c = tc.getContext('2d');
+  if(!state.transparent){ c.fillStyle = state.bg; c.fillRect(0,0,size,size); }
+  paint(c, size);
+  tc.toBlob(b=>download(b, 'dots-'+state.shape+'-'+size+'.png'), 'image/png');
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._t);
+  t._t = setTimeout(()=>t.classList.remove('on'), 1600);
+}
+
+/* ---------------- UI ---------------- */
+const ICONS = {
+  circle:'<circle cx="12" cy="12" r="7.2"/>',
+  ellipse:'<ellipse cx="12" cy="12" rx="8" ry="5.4"/>',
+  square:'<rect x="4.8" y="4.8" width="14.4" height="14.4"/>',
+  squircle:'<rect x="4.8" y="4.8" width="14.4" height="14.4" rx="4.6"/>',
+  triangle:'<path d="M12 4.2 20 19H4z"/>',
+  hexagon:'<path d="M12 3.4 19.4 7.7v8.6L12 20.6 4.6 16.3V7.7z"/>',
+  star:'<path d="M12 3.6l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.5l-5.4 2.9 1.1-6.1L3.2 10l6.1-.8z"/>',
+  heart:'<path d="M12 20.4C9 17.8 4.6 14.6 4.6 10.6a3.8 3.8 0 0 1 7.4-1.2 3.8 3.8 0 0 1 7.4 1.2c0 4-4.4 7.2-7.4 9.8z"/>',
+  lens:'<path d="M12 3.2c4.8 3.4 4.8 14.2 0 17.6-4.8-3.4-4.8-14.2 0-17.6z"/>',
+  capsule:'<rect x="3.4" y="7.6" width="17.2" height="8.8" rx="4.4"/>',
+  ring:'<circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="3.4"/>',
+  diamond:'<path d="M12 3.4 20.6 12 12 20.6 3.4 12z"/>',
+  sparkle:'<path d="M12 3.4c.8 4.4 1.6 5.2 6 6-4.4.8-5.2 1.6-6 6-.8-4.4-1.6-5.2-6-6 4.4-.8 5.2-1.6 6-6z"/>',
+  cloud:'<path d="M7.6 17.8h9.1a3.2 3.2 0 0 0 .3-6.4 5 5 0 0 0-9.3-1.5 3.9 3.9 0 0 0-.1 7.9z"/>',
+  drop:'<path d="M12 3.4c3.3 3.9 5.8 6.4 5.8 9.3a5.8 5.8 0 0 1-11.6 0c0-2.9 2.5-5.4 5.8-9.3z"/>',
+  flower:'<circle cx="12" cy="7.2" r="2.5"/><circle cx="16.4" cy="10.4" r="2.5"/><circle cx="14.7" cy="15.6" r="2.5"/><circle cx="9.3" cy="15.6" r="2.5"/><circle cx="7.6" cy="10.4" r="2.5"/>',
+  blob:'<path d="M12.6 3.8c3.6-.3 6.6 2 6.8 5 .2 2.3-1.5 3.4-1.9 5.2-.4 1.8.5 3.3-1.1 4.6-1.9 1.6-4.6 1.2-6.9.6-2.1-.6-3.9-1.4-4.4-3.6-.6-2.5.6-4.4 2.2-6.1 1.7-1.8 3-5.5 5.3-5.7z"/>',
+  moon:'<path d="M20.2 14.2A8.6 8.6 0 0 1 9.6 3.7 8.6 8.6 0 1 0 20.2 14.2z"/>',
+  egg:'<path d="M12 2.6c3.2 3.6 5.4 6.7 5.4 9.8a5.4 5.4 0 0 1-10.8 0c0-3.1 2.2-6.2 5.4-9.8z"/>',
+  leaf:'<path d="M20.8 3.2c-7 .4-12.4 3.6-15.4 8.6-1.9 3.2-2.4 6.6-1.6 9l2.6-1.2C8 12.4 12 8.4 18 5.6c-5.4 3.4-9.6 7.8-11.6 14.6l2.6-1.2c1.6-5.4 5.6-9.4 11.8-12.6 1.4-.7 1-3-.0-3.2z"/>',
+  paw:'<path d="M19.6 14.9c-.9-1.5-2.3-2.7-3.9-3.4-1.1-.5-2.4-.8-3.7-.8-1.3 0-2.6.3-3.7.8-1.6.7-3 1.9-3.9 3.4-.5.8-.8 1.7-.6 2.6.2.9.8 1.6 1.6 2 .8.4 1.7.5 2.6.4 1.3-.2 2.6-.5 4-.5s2.7.3 4 .5c.9.1 1.8 0 2.6-.4.8-.4 1.4-1.1 1.6-2 .2-.9-.1-1.8-.6-2.6zM7.5 8.2c.9 0 1.6-.8 1.6-1.7S8.4 4.8 7.5 4.8 5.9 5.6 5.9 6.5s.7 1.7 1.6 1.7zm4.5-.7c.9 0 1.6-.8 1.6-1.7S12.9 4 12 4s-1.6.8-1.6 1.7.7 1.8 1.6 1.8zm4.5.7c.9 0 1.6-.8 1.6-1.7s-.7-1.7-1.6-1.7-1.6.8-1.6 1.7.7 1.7 1.6 1.7zm3.4 3.3c-.7 0-1.3.6-1.3 1.4s.6 1.4 1.3 1.4 1.3-.6 1.3-1.4-.6-1.4-1.3-1.4zm-15.8 0c-.7 0-1.3.6-1.3 1.4s.6 1.4 1.3 1.4 1.3-.6 1.3-1.4-.6-1.4-1.3-1.4z"/>',
+  burst8:'<path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zm0-5.8c.5 0 .9.4.9.9v2.2a6.9 6.9 0 0 0-1.8 0V3.3c0-.5.4-.9.9-.9zm0 16.9c.5 0 .9-.4.9-.9v-2.2a6.9 6.9 0 0 1-1.8 0v2.2c0 .5.4.9.9.9zM3.3 11.1h2.2a6.9 6.9 0 0 0 0 1.8H3.3c-.5 0-.9-.4-.9-.9s.4-.9.9-.9zm17.2 0h2.2c.5 0 .9.4.9.9s-.4.9-.9.9h-2.2a6.9 6.9 0 0 0 0-1.8zM5.1 5.6l1.6 1.6a6.9 6.9 0 0 0-1.3 1.3L3.8 6.9c-.4-.4-.4-.9 0-1.3s.9-.4 1.3 0zm13.8 13.8 1.6 1.6c.4.4.4.9 0 1.3s-.9.4-1.3 0l-1.6-1.6a6.9 6.9 0 0 0 1.3-1.3zM5.1 19.4l1.6-1.6a6.9 6.9 0 0 0 1.3 1.3l-1.6 1.6c-.4.4-.9.4-1.3 0s-.4-.9 0-1.3zm13.8-13.8 1.6-1.6c.4-.4.9-.4 1.3 0s.4.9 0 1.3l-1.6 1.6a6.9 6.9 0 0 0-1.3-1.3z"/>',
+  gear:'<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.4 5.2-1.9-.5a6.6 6.6 0 0 0 0-2.6l1.9-.5c.4-.1.6-.5.5-.9l-.8-2c-.2-.4-.6-.6-1-.4l-1.8.8a6.6 6.6 0 0 0-2.3-1.4l.3-2a.8.8 0 0 0-.7-.9h-2.2a.8.8 0 0 0-.8.7l-.2 2a6.6 6.6 0 0 0-2.3 1l-1.7-1a.8.8 0 0 0-1 .3l-1.1 1.9c-.2.4-.1.8.3 1l1.6 1.2a6.6 6.6 0 0 0 0 2.6l-1.7.9c-.4.2-.5.6-.3 1l1 1.8c.2.4.6.5 1 .4l1.9-.8a6.6 6.6 0 0 0 2.2 1.4l-.2 2c0 .4.3.8.8.8h2.2c.4 0 .7-.3.7-.7l.3-2a6.6 6.6 0 0 0 2.3-1.3l1.9.8c.4.2.8 0 1-.4l1-1.8c.2-.4.1-.8-.3-1z"/>',
+  flower6:'<path d="M12 11.2a2 2 0 1 0 0 .1zm1.5-1.7c1.3-2.4.4-5.3-1.5-6.6-1.9 1.3-2.8 4.2-1.5 6.6a4.3 4.3 0 0 1 3 0zm-1.2 2.7c2.7-.5 5 1.6 5.4 4-2.3 1.2-5.3.6-6.7-1.6a4.3 4.3 0 0 1 1.3-2.4zm-3.2 1.5c-1.6 2.2-4.7 2.7-6.9 1.4.5-2.5 2.8-4.4 5.4-4a4.3 4.3 0 0 1 1.5 2.6z"/>',
+  flower3:'<path d="M12 10.8a2.4 2.4 0 1 0 0 .1zM13.4 9c1.6-2.6.8-5.8-1.4-7.2-2.2 1.4-3 4.6-1.4 7.2a4.6 4.6 0 0 1 2.8 0zm.6 3c2.9-.3 5.3 2 5.5 4.8-2.6 1-5.6-.2-6.8-2.7a4.6 4.6 0 0 1 1.3-2.1zm-4 2.1c-1.9 2.3-5.3 2.5-7.5.8 1-2.5 3.7-3.9 6.3-3.2a4.6 4.6 0 0 1 1.2 2.4z"/>',
+  star6:'<path d="M12 2.8 14.3 8h5.9l-4.6 3.9 1.7 5.8L12 14.3l-5.3 3.4 1.7-5.8L3.8 8h5.9zM12 15.4l4-2.6-1.5-4.8h-5L8 12.8z"/>',
+  shield:'<path d="M12 2.4 20 5.6v6.1c0 4.9-3.4 8.4-8 10-4.6-1.6-8-5.1-8-10V5.6z"/>',
+  rcross:'<path d="M9.8 3.6h4.4c.6 0 1 .4 1 1v4.8h4.8c.6 0 1 .4 1 1v4.4c0 .6-.4 1-1 1h-4.8v4.8c0 .6-.4 1-1 1H9.8c-.6 0-1-.4-1-1v-4.8H4c-.6 0-1-.4-1-1v-4.4c0-.6.4-1 1-1h4.8V4.6c0-.6.4-1 1-1z"/>'
+};
+
+const FORMAT = {
+  spacing: v => v + 'px',
+  dotSize: v => v + 'px',
+  minDot:  v => v > 0 ? v + 'px' : '关',
+  sizeCurve: v => (+v).toFixed(2),
+  inner:   v => Math.round(v*100) + '%',
+  falloff: v => (+v).toFixed(1),
+  strength:v => Math.round(v*100) + '%',
+  jitter:  v => Math.round(v*100) + '%',
+  rot:     v => Math.round(v) + '°',
+  modK:    v => v > 0 ? v + ' 瓣' : '关',
+  modDepth:v => Math.round(v*100) + '%',
+  modTwist:v => (+v).toFixed(2),
+  subRatio:v => Math.round(v*100) + '%',
+  ringCycle: v => v + ' 环',
+  ringTwist: v => (+v).toFixed(1) + '°',
+  ringHalves: v => v + ' 段',
+  dotGap: v => (+v).toFixed(2) + '×',
+  arcSpin: v => Math.round(v) + '°',
+  arcCurve: v => (+v).toFixed(2),
+  rampSharp: v => (+v).toFixed(2),
+  fade:    v => Math.round(v*100) + '%',
+  pulseN:  v => v > 0 ? v + ' 道' : '关',
+  pulseDepth:v => Math.round(v*100) + '%',
+  gradAngle: v => Math.round(v) + '°',
+  angPhase: v => (+v).toFixed(2) + ' 圈',
+  spiralExp: v => (+v).toFixed(2),
+  swirlArms: v => v + ' 条',
+  size:    v => v + 'px',  sawCycles: v => v + ' 次',
+  sawBase:   v => Math.round(v) + '°',
+  sawTwist:  v => Math.round(v) + '°',
+  sawMin:    v => Math.round(v*100) + '%',
+  arcGap:    v => (+v).toFixed(2) + '×',
+  sizePow:   v => (+v).toFixed(2),
+  ringRatio: v => (+v).toFixed(3),
+  arcSlots:  v => v + ' 格',
+  arcMin:    v => (+v).toFixed(3),
+  outer:     v => Math.round(v*100) + '%',
+  galBase:   v => Math.round(v) + '°',
+  galTwist:  v => Math.round(v) + '°/ln',
+  galMin:    v => Math.round(v*100) + '%',
+  galCore:   v => (+v).toFixed(2),
+  galFloor:  v => (+v).toFixed(4),
+  galPow:    v => (+v).toFixed(2),
+  galRamp:   v => (+v).toFixed(2),
+  galStag:   v => Math.round(v*100) + '%',
+
+};
+
+function syncLabels(){
+  document.querySelectorAll('.val').forEach(el=>{
+    const k = el.dataset.for;
+    if(FORMAT[k]) el.textContent = FORMAT[k](state[k]);
+  });
+  document.querySelectorAll('input[type=range][data-key]').forEach(el=>{
+    el.value = state[el.dataset.key];
+  });
+  document.querySelectorAll('input[type=checkbox][data-key]').forEach(el=>{
+    el.checked = !!state[el.dataset.key];
+  });
+  document.querySelectorAll('input[type=color][data-key]').forEach(el=>{
+    el.value = state[el.dataset.key];
+  });
+  document.querySelectorAll('#shapes .shape').forEach(b=>b.classList.toggle('on', b.dataset.k === state.shape));
+  document.querySelectorAll('#layouts .chip').forEach(b=>b.classList.toggle('on', b.dataset.k === state.layout));
+  document.querySelectorAll('#sizeModes .chip').forEach(b=>b.classList.toggle('on', b.dataset.k === state.sizeMode));
+  document.querySelectorAll('#dotShapes .chip').forEach(b=>b.classList.toggle('on', b.dataset.k === state.dotShape));
+  document.getElementById('frame').classList.toggle('trans', state.transparent);
+  document.getElementById('traceBar').hidden = !state.traced;
+  const isGrad = state.sizeMode === 'gradient';
+  document.getElementById('gradCtl').style.display = (isGrad || state.sizeMode === 'stripes') ? '' : 'none';
+  document.getElementById('foldCtl').style.display = isGrad ? '' : 'none';
+  document.getElementById('angCtl').style.display = ['angular','swirl','hotspot','stripes'].indexOf(state.sizeMode) >= 0 ? '' : 'none';
+  document.getElementById('expCtl').style.display = (state.layout === 'spiral') ? '' : 'none';
+  document.getElementById('armsCtl').style.display = (state.sizeMode === 'swirl') ? '' : 'none';
+  document.getElementById('subCtl').style.display = state.sub ? '' : 'none';
+  document.getElementById('falloffCtl').style.display = ['rings','burst','offset','halfring','sawring'].indexOf(state.layout) >= 0 ? '' : 'none';
+  const isOffset = state.layout === 'offset';
+  const isHalf = state.layout === 'halfring';
+  const isSaw = state.layout === 'sawring';
+  const isGal = state.layout === 'galaxy';
+  document.getElementById('ringCtl').style.display = isOffset ? '' : 'none';
+  document.getElementById('twistCtl').style.display = isOffset ? '' : 'none';
+  document.getElementById('halvesCtl').style.display = isHalf ? '' : 'none';
+  document.getElementById('gapCtl').style.display = isHalf ? '' : 'none';
+  document.getElementById('spinCtl').style.display = isHalf ? '' : 'none';
+  document.getElementById('curveCtl').style.display = isHalf ? '' : 'none';
+  document.getElementById('sharpCtl').style.display = isHalf ? '' : 'none';
+  document.getElementById('sawCycCtl').style.display = (isSaw || isGal) ? '' : 'none';
+  document.getElementById('galPowCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galRampCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('sawBaseCtl').style.display = isSaw ? '' : 'none';
+  document.getElementById('sawTwistCtl').style.display = isSaw ? '' : 'none';
+  document.getElementById('sawMinCtl').style.display = isSaw ? '' : 'none';
+  document.getElementById('arcGapCtl').style.display = isSaw ? '' : 'none';
+  document.getElementById('sizePowCtl').style.display = (isSaw || isGal) ? '' : 'none';
+  document.getElementById('ringRatioCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('arcSlotsCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('arcMinCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('outerCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galBaseCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galTwistCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galMinCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galLogCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galCoreCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galFloorCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galPowCtl').style.display = isGal ? '' : 'none';
+  document.getElementById('galStagCtl').style.display = isGal ? '' : 'none';
+  const pulseOn = state.pulseN > 0 || state.layout === 'burst';
+  document.getElementById('pulseNCtl').style.display = (pulseOn && !isOffset) ? '' : 'none';
+  document.getElementById('pulseCtl').style.display = (pulseOn || isOffset) ? '' : 'none';
+  document.getElementById('pulseLightCtl').style.display = (pulseOn && !isOffset) ? '' : 'none';
+  document.getElementById('pulseLabel').textContent = isOffset ? '环间大小落差' : '波纹强度';
+}
+
+/* 形状按钮 */
+const shapeWrap = document.getElementById('shapes');
+Object.entries(SHAPES).forEach(([k, v])=>{
+  const b = document.createElement('button');
+  b.className = 'shape'; b.dataset.k = k; b.title = v.label;
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+    + 'stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke">'
+    + ICONS[k] + '</svg>';
+  b.onclick = ()=>{ state.shape = k; syncLabels(); render(); };
+  shapeWrap.appendChild(b);
+});
+
+/* ---------------- 导入图标 ---------------- */
+const fileInput  = document.getElementById('fileInput');
+const importZone = document.getElementById('importZone');
+
+function refreshCustomBtn(){
+  let b = document.getElementById('shapeCustom');
+  if(!b){
+    b = document.createElement('button');
+    b.id = 'shapeCustom';
+    b.dataset.k = 'custom';
+    b.className = 'shape shape-img';
+    b.title = '导入的图标';
+    b.onclick = ()=>{ state.shape = 'custom'; syncLabels(); render(); };
+    shapeWrap.appendChild(b);
+  }
+  b.innerHTML = '<img src="' + custom.thumb + '" alt="">';
+  importZone.querySelector('span').textContent = '＋ 重新导入';
+}
+
+function applyCustom(img, name){
+  let built;
+  try{ built = buildCustom(img); }
+  catch(e){ toast('这张图里没找到轮廓，换一张试试'); return; }
+  pushHistory();
+  const first = !custom;
+  custom = built;
+  customName = name || '图标';
+  state.traced = null;
+  state.shape = 'custom';
+  state.inner = 0;
+  state.layout = 'grid';
+  if(first){            // 第一次导入给一套适合图标的默认值，之后保留你的调参
+    state.spacing = 18;
+    state.dotSize = 10;
+    state.sizeMode = "uniform";
+    state.rot = 0;      // 旋转的采样网格压在正立的图标上会出摩尔纹，先归零
+  }
+  refreshCustomBtn();
+  syncLabels();
+  render();
+  toast('已识别轮廓：' + customName);
+}
+
+function loadFile(file){
+  if(!file) return;
+  if(!/^image\//.test(file.type)){ toast('请拖入图片文件'); return; }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload  = ()=>{ applyCustom(img, file.name.replace(/\.[^.]+$/, '')); URL.revokeObjectURL(url); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); toast('这个文件解析不了'); };
+  img.src = url;
+}
+
+fileInput.onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+
+/* 示例：把一个字变成点阵 */
+const DEMO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420">'
+  + '<text x="210" y="300" font-family="Microsoft YaHei,PingFang SC,Source Han Sans SC,sans-serif" '
+  + 'font-size="270" font-weight="900" text-anchor="middle" fill="#000000">点</text></svg>';
+document.getElementById('demoBtn').onclick = ()=>{
+  const blob = new Blob([DEMO_SVG], {type:'image/svg+xml'});
+  const img = new Image();
+  img.onload = ()=>applyCustom(img, '示例文字「点」');
+  img.src = URL.createObjectURL(blob);
+};
+
+/* 拖进画布 */
+const stageEl = document.querySelector('.stage');
+['dragenter','dragover'].forEach(t => stageEl.addEventListener(t, e=>{
+  e.preventDefault(); importZone.classList.add('drag');
+}));
+['dragleave','drop'].forEach(t => stageEl.addEventListener(t, e=>{
+  e.preventDefault(); importZone.classList.remove('drag');
+}));
+stageEl.addEventListener('drop', e=>{
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  loadFile(f);
+});
+
+/* Ctrl+V 直接粘贴截图 */
+window.addEventListener('paste', e=>{
+  const items = e.clipboardData && e.clipboardData.items;
+  if(!items) return;
+  for(const it of items){
+    if(it.type && it.type.indexOf('image') === 0){
+      const f = it.getAsFile();
+      if(f){ e.preventDefault(); loadFile(f); }
+      break;
+    }
+  }
+});
+
+/* ---------------- 描摹参考图：逐点测量，转成可编辑矢量 ---------------- */
+const traceInput = document.getElementById('traceInput');
+const traceBar   = document.getElementById('traceBar');
+
+function traceImage(img){
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const k = Math.min(1, 1500/Math.max(iw, ih));
+  const w = Math.max(1, Math.round(iw*k)), h = Math.max(1, Math.round(ih*k));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', {willReadFrequently:true});
+  g.drawImage(img, 0, 0, w, h);
+  let data;
+  try{ data = g.getImageData(0, 0, w, h).data; }
+  catch(e){ toast('读不到这张图的像素'); return; }
+
+  // 判为「点」：足够暗，或带明显色相（青、蓝、紫都能命中，纯白背景排除）
+  const mask = new Uint8Array(w*h);
+  for(let i = 0; i < w*h; i++){
+    const p = i*4, r = data[p], gg = data[p+1], b = data[p+2], a = data[p+3];
+    if(a < 80) continue;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    if((r + gg + b)/3 < 225 || (mx - mn) > 18) mask[i] = 1;
+  }
+
+  // 连通域 → 每个圆点的圆心与等效半径
+  const seen = new Uint8Array(w*h), stack = [], found = [];
+  for(let i = 0; i < w*h; i++){
+    if(!mask[i] || seen[i]) continue;
+    let area = 0, sx = 0, sy = 0;
+    stack.length = 0; stack.push(i); seen[i] = 1;
+    while(stack.length){
+      const q = stack.pop(), x = q % w, y = (q / w) | 0;
+      area++; sx += x; sy += y;
+      for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++){
+        const nx = x + dx, ny = y + dy;
+        if(nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const nq = ny*w + nx;
+        if(mask[nq] && !seen[nq]){ seen[nq] = 1; stack.push(nq); }
+      }
+    }
+    if(area < 3) continue;
+    const rad = Math.sqrt(area/Math.PI) * 1.04;
+    if(rad < 0.9) continue;
+    found.push({x: sx/area, y: sy/area, r: rad});
+  }
+  if(found.length < 20){ toast('没识别到足够的圆点'); return; }
+
+  // 去掉角落里的离群点（参考图左下角的杂色点等）
+  let mx = 0, my = 0;
+  for(const d of found){ mx += d.x; my += d.y; }
+  mx /= found.length; my /= found.length;
+  const dist = found.map(d => Math.hypot(d.x - mx, d.y - my)).sort((a,b)=>a-b);
+  const lim = dist[Math.min(dist.length-1, Math.floor(dist.length*0.94))] * 1.18;
+  const keep = found.filter(d => Math.hypot(d.x - mx, d.y - my) <= lim);
+
+  // 等比归一到 [-1,1]，与生成器内部坐标系对齐
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for(const d of keep){
+    x0 = Math.min(x0, d.x-d.r); x1 = Math.max(x1, d.x+d.r);
+    y0 = Math.min(y0, d.y-d.r); y1 = Math.max(y1, d.y+d.r);
+  }
+  const cx = (x0+x1)/2, cy = (y0+y1)/2, half = Math.max(x1-x0, y1-y0)/2;
+  state.traced = keep.map(d => ({
+    x: (d.x-cx)/half, y: (d.y-cy)/half, r: d.r/half,
+    light: null, m: 1, lim: Infinity,
+  }));
+  syncLabels(); render();
+  toast('已提取 ' + state.traced.length + ' 个圆点');
+}
+
+document.getElementById('traceBtn').onclick = ()=> traceInput.click();
+traceInput.onchange = e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload  = ()=>{ traceImage(img); URL.revokeObjectURL(url); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); toast('图片解析失败'); };
+  img.src = url;
+  e.target.value = '';
+};
+traceBar.onclick = ()=>{ state.traced = null; syncLabels(); render(); };
+
+/* ---------------- 图标库（Iconify 公开 API） ---------------- */
+const ICON_HOSTS = ['https://api.iconify.design', 'https://api.simplesvg.com', 'https://api.unisvg.com'];
+let iconHost = 0;
+
+/* 国内可直连的整包数据源：@iconify/json 全集（每个集合一个 JSON，含全部图标体 + 分类） */
+const NPM_MIRROR = 'https://registry.npmmirror.com/@iconify/json/latest/files/json';
+
+async function fetchJson(url){
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+async function apiJson(path){
+  let err;
+  for(let i = 0; i < ICON_HOSTS.length; i++){
+    const idx = (iconHost + i) % ICON_HOSTS.length;
+    try{
+      const r = await fetch(ICON_HOSTS[idx] + path);
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      iconHost = idx;            // 记住可用的域名
+      return await r.json();
+    }catch(e){ err = e; }
+  }
+  throw err;
+}
+
+const COLLECTIONS = [
+  ['mdi','Material Design Icons'],
+  ['ph','Phosphor'],
+  ['material-symbols','Material Symbols'],
+  ['tabler','Tabler Icons'],
+  ['lucide','Lucide'],
+  ['bi','Bootstrap Icons'],
+  ['si','Simple Icons（品牌）'],
+  ['game-icons','Game Icons'],
+];
+
+const CAT_ZH = {
+  'Animal':'动物','Food / Drink':'食物','Nature':'自然','Places':'地点','Account / User':'人物',
+  'People / Family':'家庭','Emoji':'表情','Music':'音乐','Sport':'运动','Medical / Hospital':'医疗',
+  'Transportation + Road':'交通','Transportation + Flying':'飞行','Transportation + Water':'水上',
+  'Automotive':'汽车','Home Automation':'家居','Clothing':'服饰','Weather':'天气','Holiday':'节日',
+  'Gaming / RPG':'游戏','Device / Tech':'科技','Hardware / Tools':'工具','Files / Folders':'文件',
+  'Shopping':'购物','Science':'科学','Shape':'几何','Brand / Logo':'品牌','Social Media':'社交',
+  'Audio':'音频','Video / Movie':'影视','Photography':'摄影','Drawing / Art':'绘画',
+  'Agriculture':'农业','Alert / Error':'警示','Arrow':'箭头','Text / Content / Format':'文字',
+};
+/* 无分类集合的伪分类：常见前缀的中文名 */
+const PREFIX_ZH = {
+  arrow:'箭头', home:'家居', user:'用户', users:'用户', brand:'品牌', build:'工具', circle:'圆形',
+  device:'设备', mail:'邮件', photo:'图片', weather:'天气', bell:'铃铛', calendar:'日历',
+  chart:'图表', clipboard:'剪贴板', clock:'时钟', cloud:'云', code:'代码', copy:'复制',
+  cpu:'处理器', database:'数据库', flag:'旗帜', folder:'文件夹', heart:'心形', layout:'布局',
+  lock:'锁', map:'地图', message:'消息', moon:'月亮', pencil:'铅笔', phone:'电话',
+  search:'搜索', settings:'设置', star:'星', sun:'太阳', tag:'标签', trash:'垃圾桶',
+  video:'视频', world:'世界', zoom:'缩放', alert:'警示', book:'书', file:'文件',
+  filter:'过滤', gift:'礼物', history:'历史', info:'信息', list:'列表', music:'音乐',
+  news:'新闻', package:'包裹', shield:'盾牌', shopping:'购物', square:'方', tool:'工具',
+  truck:'卡车', wallet:'钱包', check:'勾选', chevron:'人字尖角', minus:'减', plus:'加',
+  play:'播放', player:'播放器', photo:'照片', point:'点', power:'电源', print:'打印',
+  question:'问号', reload:'刷新', rotate:'旋转', rss:'订阅', ruler:'尺', scale:'比例',
+  send:'发送', shield:'盾', sort:'排序', template:'模板', thumb:'拇指', time:'时间',
+  transform:'变换', typography:'文字', upload:'上传', wallet:'钱包', wifi:'无线', zoom:'缩放',
+  coin:'硬币', currency:'货币', emergency:'紧急', eye:'眼睛', flame:'火焰', hand:'手',
+  help:'帮助', link:'链接', map:'地图', math:'数学', message:'消息', mood:'表情',
+  outer:'外空', paint:'涂装', password:'密码', pizza:'食物', progress:'进度',
+  relationship:'关系', route:'路线', social:'社交', stack:'堆叠', timeline:'时间线',
+  toggle:'开关', tree:'树', vector:'矢量', viewport:'视口', plane:'飞机', train:'火车',
+  car:'汽车', ship:'船', animal:'动物', fruit:'水果', vegetable:'蔬菜', building:'建筑',
+  medical:'医疗', sports:'运动', brand:'品牌', design:'设计', development:'开发',
+  editor:'编辑', text:'文字', media:'媒体', system:'系统', communication:'通讯',
+  arrow:'箭头', align:'对齐',_adjust:'调整', bell:'铃', bookmark:'书签', bulb:'灯泡',
+};
+
+const CAT_ORDER = ['Animal','Food / Drink','Nature','Places','Account / User','People / Family','Emoji',
+  'Music','Sport','Medical / Hospital','Transportation + Road','Transportation + Flying','Transportation + Water',
+  'Automotive','Home Automation','Clothing','Weather','Holiday','Gaming / RPG','Device / Tech','Hardware / Tools',
+  'Files / Folders','Shopping','Science','Shape','Brand / Logo','Social Media','Audio','Video / Movie',
+  'Photography','Drawing / Art','Agriculture','Alert / Error','Arrow','Text / Content / Format'];
+
+const libModal  = document.getElementById('libModal');
+const libGrid   = document.getElementById('libGrid');
+const libCats   = document.getElementById('libCats');
+const libStat   = document.getElementById('libStat');
+const libSearch = document.getElementById('libSearch');
+const libSelect = document.getElementById('libPrefix');
+
+const lib = { prefix:'mdi', names:[], cats:{}, cat:'', q:'', cache:Object.create(null), w:24, h:24, seq:0, shown:0 };
+const LIB_PAGE = 180;
+
+COLLECTIONS.forEach(([p, label])=>{
+  const o = document.createElement('option');
+  o.value = p; o.textContent = label;
+  libSelect.appendChild(o);
+});
+libSelect.value = 'mdi';
+libSelect.onchange = ()=> libLoad(libSelect.value);
+
+const libMsg = t => { libGrid.innerHTML = '<div class="lib-msg">' + t + '</div>'; };
+const setStat = t => { libStat.textContent = t; };
+const cacheKey = n => lib.prefix + ':' + n;
+
+/* 跨分类均匀取样：每个分类取若干，再轮流合并，保证首屏多样 */
+function diverseSample(n){
+  const buckets = Object.keys(lib.cats).map(k => lib.cats[k]).filter(a => a && a.length);
+  if(!buckets.length) return lib.names.slice(0, n);
+  const per = 6, picks = [], seen = new Set();
+  buckets.forEach(b=>{
+    const arr = [];
+    for(let i = 0; i < per; i++){
+      const idx = Math.floor((i + 0.5) * b.length / per);
+      if(b[idx]) arr.push(b[idx]);
+    }
+    picks.push(arr);
+  });
+  const out = [];
+  for(let round = 0; round < per && out.length < n; round++){
+    for(const arr of picks){
+      const v = arr[round];
+      if(v && !seen.has(v)){ seen.add(v); out.push(v); }
+      if(out.length >= n) break;
+    }
+  }
+  return out;
+}
+
+function bodyOf(name){
+  let b = lib.cache[cacheKey(name)] || '';
+  if(b.indexOf('PARENT:') === 0) b = lib.cache[lib.prefix + ':' + b.slice(7)] || '';
+  return b;
+}
+
+/* 无分类集合的伪分类：按名称首段分组；太碎（>40 组）退回首字母 A–Z */
+function pseudoCats(names){
+  // ① 按名称首段（前缀）分组
+  const byPrefix = {};
+  names.forEach(n=>{
+    const p = (n.split('-')[0] || n[0]).toLowerCase();
+    (byPrefix[p] = byPrefix[p] || []).push(n);
+  });
+  const keys = Object.keys(byPrefix);
+  // ② 前缀不多 → 直接用（有语义，如 arrow / home / brand）
+  if(keys.length <= 30) return byPrefix;
+  // ③ 前缀太碎 → 只保留规模 ≥10 的前缀（按数量降序，最多 28 组），其余归“其他”
+  const kept = keys
+    .filter(k => byPrefix[k].length >= 10)
+    .sort((a,b)=> byPrefix[b].length - byPrefix[a].length)
+    .slice(0, 28);
+  if(kept.length < 4){
+    // 有语义的组太少 → 退回首字母 A–Z
+    const byLetter = {};
+    names.forEach(n=>{
+      const c = n[0].toLowerCase();
+      (byLetter[c] = byLetter[c] || []).push(n);
+    });
+    return byLetter;
+  }
+  const out = {};
+  const rest = [];
+  kept.forEach(k => out[k] = byPrefix[k]);
+  names.forEach(n=>{
+    const p = (n.split('-')[0] || n[0]).toLowerCase();
+    if(kept.indexOf(p) < 0) rest.push(n);
+  });
+  if(rest.length) out['misc'] = rest;
+  return out;
+}
+
+async function libLoad(prefix){
+  lib.prefix = prefix; lib.cat = ''; lib.q = ''; libSearch.value = '';
+  const label = (COLLECTIONS.find(c => c[0] === prefix) || ['', prefix])[1];
+  libMsg('载入「' + label + '」…'); setStat('加载中');
+  lib.seq++;
+  const token = lib.seq;
+  try{
+    // ① 国内镜像整包：一次拿全部图标体 + 分类（1~4MB，国内直连）
+    const j = await fetchJson(NPM_MIRROR + '/' + prefix + '.json');
+    if(token !== lib.seq) return;
+    applyCollection(prefix, j);
+    renderCats(); await renderGrid();
+    return;
+  }catch(e){ /* 回退到 Iconify API */ }
+  try{
+    // ② 回退：Iconify API（国外网络环境）
+    const j = await apiJson('/collection?prefix=' + prefix + '&info=true');
+    if(token !== lib.seq) return;
+    lib.cats = j.categories || {};
+    const li = (j.info && j.info.license) || {};
+    document.getElementById('libLicense').textContent =
+      (j.info && j.info.name ? j.info.name + ' · ' : '') + (li.title || li.spdx || '开源协议见集合主页');
+    const set = new Set();
+    (j.uncategorized || []).forEach(n => set.add(n));
+    Object.keys(lib.cats).forEach(k => lib.cats[k].forEach(n => set.add(n)));
+    lib.names = Array.from(set);
+    if(!lib.names.length) throw new Error('empty');
+    if(!Object.keys(lib.cats).length){ lib.cats = pseudoCats(lib.names); lib.pseudo = true; }
+    else { lib.pseudo = false; }
+    renderCats(); await renderGrid();
+  }catch(e){
+    libMsg('连不上图标库。<br>检查网络，或直接把 SVG / PNG 拖进画布。');
+    setStat('离线');
+  }
+}
+
+/* 把整包 JSON 装进缓存：全部图标体一次到位，之后浏览不再需要网络 */
+function applyCollection(prefix, j){
+  const ic = j.icons || {}, al = j.aliases || {};
+  Object.keys(ic).forEach(n => { lib.cache[prefix + ':' + n] = ic[n].body || ''; });
+  Object.keys(al).forEach(n => {
+    lib.cache[prefix + ':' + n] = al[n].body || ('PARENT:' + al[n].parent);
+  });
+  lib.cats = j.categories || {};
+  const hidden = j.hidden || {};
+  const set = new Set(Object.keys(ic).concat(Object.keys(al)));
+  Object.keys(hidden).forEach(n => set.delete(n));
+  if(!Object.keys(lib.cats).length){
+    lib.cats = pseudoCats(Array.from(set));
+    lib.pseudo = true;
+  } else { lib.pseudo = false; }
+  lib.names = Array.from(set);
+  lib.w = j.width || 24; lib.h = j.height || 24;
+}
+
+function chipEl(text, on){
+  const b = document.createElement('button');
+  b.className = 'chip' + (on ? ' on' : '');
+  b.textContent = text;
+  return b;
+}
+
+function renderCats(){
+  libCats.innerHTML = '';
+  // 伪分类（lib.pseudo）的键不在 CAT_ZH 里，不能被过滤掉
+  const keys = lib.pseudo
+    ? Object.keys(lib.cats)
+    : Object.keys(lib.cats).filter(k => CAT_ZH[k]);
+  keys.sort((a,b)=>{
+    const ia = CAT_ORDER.indexOf(a), ib = CAT_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  libCats.style.display = keys.length ? '' : 'none';
+  const all = chipEl('全部', lib.cat === '');
+  all.onclick = ()=>{ lib.cat = ''; renderCats(); renderGrid(); };
+  libCats.appendChild(all);
+  keys.forEach(k=>{
+    const label = (k==='misc') ? '其他' : (CAT_ZH[k] || PREFIX_ZH[k] || k);
+    const b = chipEl(label, lib.cat === k);
+    b.onclick = ()=>{ lib.cat = (lib.cat === k ? '' : k); renderCats(); renderGrid(); };
+    libCats.appendChild(b);
+  });
+}
+
+async function renderGrid(more){
+  const token = ++lib.seq;
+  if(!more) lib.shown = LIB_PAGE; else lib.shown += LIB_PAGE;
+  const q = lib.q.trim().toLowerCase();
+  const want = lib.shown;
+  let names;
+  if(!lib.cat && !q){
+    // 「全部」时按分类轮流取样，保证首屏多样；n 变大时自然向后延伸
+    names = diverseSample(want);
+  }else{
+    names = (lib.cat ? (lib.cats[lib.cat] || []).slice() : lib.names.slice());
+    if(q) names = names.filter(n => n.indexOf(q) >= 0);
+    names.sort();
+  }
+  const total = lib.cat || q ? names.length : lib.names.length;
+  const shown = names.slice(0, want);
+  setStat(total ? ('已显示 ' + Math.min(shown.length, total) + ' / 共 ' + total + ' · 继续向下滚动加载') : '无结果');
+  if(!shown.length){ libMsg('没有匹配的图标，换个关键词试试'); return; }
+
+  const miss = shown.filter(n => !(cacheKey(n) in lib.cache));
+  if(miss.length){
+    if(!more) libMsg('载入图标…');
+    // 分批拉取，避免一次性 URL 过长
+    const CH = 90;
+    for(let i = 0; i < miss.length; i += CH){
+      const batch = miss.slice(i, i + CH);
+      try{
+        const j = await apiJson('/' + lib.prefix + '.json?icons=' + encodeURIComponent(batch.join(',')));
+        const ic = j.icons || {}, al = j.aliases || {};
+        Object.keys(ic).forEach(n => { lib.cache[cacheKey(n)] = ic[n].body || ''; });
+        Object.keys(al).forEach(n => { if(!(cacheKey(n) in lib.cache)) lib.cache[cacheKey(n)] = 'PARENT:' + al[n].parent; });
+        lib.w = j.width || 24; lib.h = j.height || 24;
+      }catch(e){ /* 用缓存里的先撑着 */ }
+      if(token !== lib.seq) return;
+    }
+  }
+  if(token !== lib.seq) return;   // 期间又切了分类/集合
+
+  const frag = [];
+  const from = more ? lib.shown - LIB_PAGE : 0;   // 追加模式只渲染新增段
+  for(let i = from; i < shown.length; i++){
+    const n = shown[i];
+    const body = bodyOf(n);
+    if(!body) continue;
+    frag.push('<button class="ic" data-n="' + n + '" title="' + n + '"><svg viewBox="0 0 ' + lib.w + ' ' + lib.h + '">' + body + '</svg></button>');
+  }
+  const hasMore = shown.length < total;
+  const moreBtn = hasMore
+    ? '<button class="lib-more" id="libMore">↓ 加载更多（已显示 ' + Math.min(shown.length,total) + ' / 共 ' + total + '）</button>'
+    : (from > 0 ? '<div class="lib-msg">已显示全部 ' + total + ' 个</div>' : '');
+  if(!frag.length && !hasMore){ libMsg('这些图标没有可用的图形数据，换个分类试试'); return; }
+  setTimeout(watchSentinel, 0);
+  if(more){
+    libGrid.querySelectorAll('.lib-more').forEach(b=>b.remove());
+    libGrid.insertAdjacentHTML('beforeend', frag.join('') + moreBtn + '<div id="libSentinel"></div>');
+  }else{
+    libGrid.innerHTML = frag.join('') + moreBtn + '<div id="libSentinel"></div>';
+  }
+}
+
+let libBusy = false;
+function libLoadMore(){
+  if(libBusy) return;
+  libBusy = true;
+  renderGrid(true).finally(()=>{ libBusy = false; });
+}
+/* 哨兵：进入可视区就加载下一页（不依赖具体哪个容器在滚动） */
+const libIO = new IntersectionObserver(es=>{
+  es.forEach(en=>{ if(en.isIntersecting) libLoadMore(); });
+},{root:null,rootMargin:'400px'});
+function watchSentinel(){
+  const sn = document.getElementById('libSentinel');
+  if(sn) libIO.observe(sn);
+}
+libGrid.addEventListener('scroll', ()=>{
+  if(libGrid.scrollTop + libGrid.clientHeight >= libGrid.scrollHeight - 420) libLoadMore();
+});
+libGrid.addEventListener('click', e=>{
+  if(e.target.id === 'libMore'){ renderGrid(true); return; }
+
+  const b = e.target.closest('.ic');
+  if(!b) return;
+  const name = b.dataset.n;
+  const body = bodyOf(name);
+  if(!body) return;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 '
+    + lib.w + ' ' + lib.h + '">' + body + '</svg>';
+  const img = new Image();
+  img.onload  = ()=>{ applyCustom(img, name); closeLib(); };
+  img.onerror = ()=> toast('这个图标解码失败');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+});
+
+function openLib(){
+  libModal.hidden = false;
+  if(!lib.names.length) libLoad(libSelect.value || 'mdi');
+}
+function closeLib(){ libModal.hidden = true; }
+
+document.getElementById('libBtn').onclick = openLib;
+document.getElementById('libClose').onclick = closeLib;
+libModal.addEventListener('click', e=>{ if(e.target === libModal) closeLib(); });
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape' && !libModal.hidden) closeLib();
+});
+
+/* —— 作品库面板：上拉弹出，点击作品即载入 —— */
+const worksModal = document.getElementById('worksModal');
+const worksGrid  = document.getElementById('worksGrid');
+function renderWorks(){
+  const ws = worksStore.all();
+  if(!ws.length){
+    worksGrid.innerHTML = '<div class="lib-msg">还没有保存的作品。<br>调好参数后点上方「保存」即可存入这里。</div>';
+    return;
+  }
+  worksGrid.innerHTML = ws.map(w=>`
+    <div class="wcard" data-id="${w.id}" title="点击载入">
+      <span class="thumb" style="background:#000 center/cover no-repeat;background-image:url('${w.thumb}')"></span>
+      <span class="wname">${w.name}</span>
+      <button class="wdel" data-del="${w.id}" title="删除">×</button>
+    </div>`).join('');
+}
+function openWorks(){
+  worksModal.hidden = false;
+  renderWorks();
+}
+function closeWorks(){ worksModal.hidden = true; }
+document.getElementById('worksClose').onclick = closeWorks;
+worksModal.addEventListener('click', e=>{ if(e.target === worksModal) closeWorks(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !worksModal.hidden) closeWorks(); });
+worksGrid.addEventListener('click', e=>{
+  const del = e.target.closest('.wdel');
+  if(del){ worksStore.remove(del.dataset.del); renderWorks(); return; }
+  const card = e.target.closest('.wcard');
+  if(!card) return;
+  const w = worksStore.all().find(x=>x.id === card.dataset.id);
+  if(!w) return;
+  pushHistory();
+  for(const k of Object.keys(state)) delete state[k];
+  Object.assign(state, JSON.parse(JSON.stringify(DEF_SNAPSHOT)), w.params);
+  syncLabels(); render();
+  document.querySelectorAll('#presets .pcard').forEach(x=>x.classList.remove('on'));
+  closeWorks();
+  toast('已载入：' + w.name);
+});
+
+
+let libTimer = 0;
+libSearch.addEventListener('input', ()=>{
+  clearTimeout(libTimer);
+  libTimer = setTimeout(()=>{ lib.q = libSearch.value; renderGrid(); }, 180);
+});
+
+/* 排布 */
+const layWrap = document.getElementById('layouts');
+LAYOUTS.forEach(([k, label])=>{
+  const b = document.createElement('button');
+  b.className = 'chip'; b.dataset.k = k; b.textContent = label;
+  b.onclick = ()=>{ state.layout = k; syncLabels(); render(); };
+  layWrap.appendChild(b);
+});
+
+/* 大小曲线 */
+const szWrap = document.getElementById('sizeModes');
+SIZE_MODES.forEach(([k, label])=>{
+  const b = document.createElement('button');
+  b.className = 'chip'; b.dataset.k = k; b.textContent = label;
+  b.onclick = ()=>{ state.sizeMode = k; syncLabels(); render(); };
+  szWrap.appendChild(b);
+});
+
+
+/* 渐进披露：专业参数集中到默认收起的“更多参数”分组，常用参数保持在外 */
+const ADV_IDS = ['ringCycleCtl','twistCtl','halvesCtl','gapCtl','spinCtl','curveCtl','sharpCtl',
+  'sawCycCtl','sawBaseCtl','sawTwistCtl','sawMinCtl','arcGapCtl','sizePowCtl','ringRatioCtl',
+  'arcSlotsCtl','arcMinCtl','galBaseCtl','galTwistCtl','galMinCtl','galCoreCtl','galFloorCtl',
+  'galPowCtl','galRampCtl','galStagCtl','galLogCtl'];
+const basicsG = document.getElementById('outerCtl')?.closest('.g');
+if(basicsG){
+  const adv = document.createElement('div');
+  adv.className = 'g closed';
+  adv.innerHTML = '<div class="lbl">更多参数 <b>Advanced</b></div><div class="g-body"></div>';
+  basicsG.after(adv);
+  const advBody = adv.querySelector('.g-body');
+  ADV_IDS.forEach(id=>{ const el = document.getElementById(id); if(el) advBody.appendChild(el); });
+}
+/* 这几个专业分组默认收起 */
+['大小规律','波浪与涡旋','细节调整','画布'].forEach(t=>{
+  document.querySelectorAll('.scroll .g .lbl').forEach(lb=>{
+    if(lb.textContent.indexOf(t) >= 0) lb.parentElement.classList.add('closed');
+  });
+});
+
+/* 侧栏分组折叠：点击分组标题折叠/展开 */
+document.querySelectorAll('.scroll .g').forEach(g=>{
+  const lbl = g.querySelector('.lbl');
+  if(!lbl || g.closest('.no-collapse')) return;
+  const body = document.createElement('div');
+  body.className = 'g-body';
+  while(lbl.nextSibling) body.appendChild(lbl.nextSibling);
+  g.appendChild(body);
+  lbl.addEventListener('click', ()=> g.classList.toggle('closed'));
+});
+
+/* 预设 */
+const preWrap = document.getElementById('presets');
+PRESETS.forEach(([label, patch])=>{
+  const b = document.createElement('button');
+  b.className = 'pcard'; b.dataset.p = label; b.title = label;
+
+  // —— 用预设自己的参数渲染真实缩略图（渲染后立即恢复现场）——
+  const saved = JSON.stringify(state);
+  for(const k of Object.keys(state)) delete state[k];
+  Object.assign(state, JSON.parse(JSON.stringify(DEF_SNAPSHOT)), patch);
+  state.traced = null;
+  let thumb = '';
+  try{ thumb = svgString(0.085); }catch(e){ thumb=''; }
+  for(const k of Object.keys(state)) delete state[k];
+  Object.assign(state, JSON.parse(saved));
+  if(thumb) thumb = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(thumb);
+
+  b.innerHTML = '<span class="thumb" style="background:#000 center/cover no-repeat'
+    + (thumb ? ';background-image:url(\'' + thumb + '\')' : '')
+    + '"></span><span class="pname">' + label + '</span>';
+  b.onclick = ()=>{
+    pushHistory();
+    // 先整体复位到出厂默认，再叠加预设补丁 → 参数必然与预设一一对应，无残留
+    for(const k of Object.keys(state)) delete state[k];
+    Object.assign(state, JSON.parse(JSON.stringify(DEF_SNAPSHOT)), patch);
+    state.traced = null; syncLabels(); render();
+    document.querySelectorAll('#presets .pcard').forEach(x=>x.classList.toggle('on', x.dataset.p===label));
+    toast('已应用：' + label);
+  };
+  preWrap.appendChild(b);
+});
+
+
+
+/* 点形状 */
+const dotWrap = document.getElementById('dotShapes');
+DOT_SHAPES.forEach(([k, label])=>{
+  const b = document.createElement('button');
+  b.className = 'chip'; b.dataset.k = k; b.textContent = label;
+  b.onclick = ()=>{ state.dotShape = k; syncLabels(); render(); };
+  dotWrap.appendChild(b);
+});
+
+/* ---------------- 随机 ---------------- */
+let history = [];
+const rnd  = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+function refreshUndo(){
+  const btn = document.getElementById('btnUndo');
+  if(btn) btn.disabled = history.length === 0;
+}
+function pushHistory(){
+  history.push(JSON.stringify(state));
+  if(history.length > 40) history.shift();
+  refreshUndo();
+}
+function undo(){
+  const prev = history.pop();
+  if(!prev) return;
+  Object.assign(state, JSON.parse(prev));
+  refreshUndo(); syncLabels(); render();
+  toast('已回到上一个');
+}
+
+function randomize(){
+  pushHistory();
+  state.traced = null;
+  // 受控随机：每个参数都有合理区间，互相牵制的参数加约束，避免出现废图
+  const isCustom = state.shape === 'custom' && !!custom;
+  const shapes  = Object.keys(SHAPES).concat(custom ? ['custom'] : []);
+  const layout  = isCustom ? pick(['grid','hex']) : pick(['rings','grid','hex','spiral']);
+  const spacing = Math.round(rnd(13, 44));
+
+  // 已经导入图标时，随机只换风格、不换形状，避免把用户的图换掉
+  state.shape     = isCustom ? 'custom' : pick(shapes);
+  state.layout    = layout;
+  state.spacing   = spacing;
+  state.dotSize   = +(spacing * rnd(0.42, 0.96)).toFixed(1);
+  state.sizeMode  = pick(['uniform','radialUp','radialDown','edgeFade','gradient','noise']);
+  state.strength  = +rnd(0.65, 1).toFixed(2);
+  state.jitter    = Math.random() < 0.22 ? +rnd(0.05, 0.35).toFixed(2) : 0;
+  state.rot       = Math.random() < 0.35 ? Math.round(rnd(0, 360)) : 0;
+  state.gradAngle = Math.round(rnd(0, 360));
+  state.gradFold  = Math.random() < 0.6;
+  state.stagger   = layout === 'rings' && Math.random() < 0.3;
+  state.clipEdge  = Math.random() < 0.8;
+  state.dotShape  = Math.random() < 0.65 ? 'circle' : pick(['square','diamond']);
+  state.modK      = Math.random() < 0.3 ? Math.round(rnd(1, 4)) : 0;
+  state.modDepth  = +rnd(0.4, 0.8).toFixed(2);
+  state.modTwist  = +rnd(-1.5, 1.5).toFixed(2);
+  state.sub       = Math.random() < 0.3;
+  state.subRatio  = +rnd(0.3, 0.6).toFixed(2);
+  state.pulseN    = Math.random() < 0.22 ? Math.round(rnd(2, 7)) : 0;
+  state.pulseDepth= +rnd(0.3, 0.8).toFixed(2);
+  state.pulseLight= Math.random() < 0.5;
+  state.fade      = Math.random() < 0.4 ? +rnd(0.3, 0.65).toFixed(2) : 0;
+
+  // 有调制时峰值会被放大，把基准点径压下去，否则会糊成色块
+  if(state.modK > 0 || state.pulseN > 0){
+    state.dotSize = +Math.min(state.dotSize, spacing * 0.56).toFixed(1);
+  }
+
+  // 内孔只给“中间有肉”的形状，否则细长形状会被挖成碎片
+  const HOLE_OK = ['circle','ellipse','square','squircle','capsule','ring','triangle','hexagon','diamond','heart','lens','cloud','flower','blob'];
+  state.inner = (layout === 'rings' && HOLE_OK.indexOf(state.shape) >= 0 && Math.random() < 0.72)
+    ? +rnd(0.14, 0.55).toFixed(2) : 0;
+
+  // 方点/菱形点直径接近点距会糊成色块，压到 0.8 倍以内
+  if(state.dotShape !== 'circle') state.dotSize = +Math.min(state.dotSize, spacing*0.8).toFixed(1);
+
+  syncLabels(); render();
+  toast('随机生成 · 再按一次 R 换一个');
+}
+
+document.getElementById('btnRandom').onclick = randomize;
+document.getElementById('btnUndo').onclick = undo;
+window.addEventListener('keydown', e=>{
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if(!libModal.hidden) return;          // 图标库开着时不抢快捷键
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  if(e.key === 'r' || e.key === 'R'){ e.preventDefault(); randomize(); }
+  else if((e.key === 'z' || e.key === 'Z') && history.length){ e.preventDefault(); undo(); }
+});
+
+/* 滑杆 / 开关 / 取色 */
+document.querySelectorAll('input[type=range][data-key]').forEach(el=>{
+  el.oninput = ()=>{ state[el.dataset.key] = parseFloat(el.value); syncLabels(); render(); };
+});
+document.querySelectorAll('input[type=checkbox][data-key]').forEach(el=>{
+  el.onchange = ()=>{ state[el.dataset.key] = el.checked; syncLabels(); render(); };
+});
+document.querySelectorAll('input[type=color][data-key]').forEach(el=>{
+  el.oninput = ()=>{ state[el.dataset.key] = el.value; syncLabels(); render(); };
+});
+
+/* 导出 */
+document.getElementById('btnPng').onclick = ()=>{ exportPNG(2); toast('正在导出 PNG · 2×'); };
+document.getElementById('btnSvg').onclick = ()=>{ download(new Blob([svgString(1)], {type:'image/svg+xml'}), 'dots-'+state.shape+'-'+state.size+'.svg'); toast('正在导出 SVG'); };
+document.getElementById('btnCopy').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(svgString(1)); toast('SVG 源码已复制'); }
+  catch(e){ toast('复制失败，请改用导出'); }
+};
+
+/* 点击异形时给个换形状的机会 */
+shapeWrap.addEventListener('click', ()=>{
+  if(state.shape === 'blob') state.blobSeed = Math.random()*6.28;
+  render();
+}, true);
+
+/* 支持 URL 参数，便于收藏某个配置：?shape=star&layout=grid&dotSize=20 */
+(function(){
+  const q = new URLSearchParams(location.search);
+  q.forEach((v, k)=>{
+    if(!(k in state)) return;
+    const cur = state[k];
+    state[k] = typeof cur === 'number' ? parseFloat(v)
+             : typeof cur === 'boolean' ? (v === '1' || v === 'true')
+             : v;
+  });
+  if(q.get('random')) randomize();
+  if(q.get('libp')){ const sel=document.getElementById('libPrefix'); if(sel){ sel.value=q.get('libp'); sel.dispatchEvent(new Event('change')); } }
+  if(q.get('lib') || q.get('ic')) setTimeout(openLib, 50);
+
+  if(q.get('ic')){ let n = 0; const t = setInterval(()=>{
+    const b = document.querySelector('.ic[data-n="' + q.get('ic') + '"]');
+    if(b){ clearInterval(t); b.click(); }
+    else if(++n > 60) clearInterval(t);
+  }, 250); }
+  if(q.get('demo')) setTimeout(()=>document.getElementById('demoBtn').click(), 60);
+})();
+
+syncLabels();
+render();
+
+
+
+
+
+
+
+/* SVG 导出钩子：仅在 ?dump=1 时激活 */
+
+
+window.addEventListener('unhandledrejection', e=>{ document.title = 'REJ ' + (e.reason && e.reason.message || e.reason); });
+/* SVG 文本导出钩子（测试/自动化用）：仅当 URL 带 ?dump=1 时激活，不影响正常使用 */
+(function(){const q=new URLSearchParams(location.search);if(!q.get('dump'))return;
+const pre=document.createElement('pre');pre.id='svgout';pre.textContent=svgString(parseFloat(q.get('scale'))||1);
+document.body.appendChild(pre);})();
+</script>
+
+
+
+</body>
+</html>
